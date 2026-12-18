@@ -26,8 +26,8 @@ jobs:
         run: flutter analyze
       - name: Test
         run: flutter test
-      - name: Build debug APK
-        run: flutter build apk --debug
+      - name: Build APK (release, per ABI, debug-signed)
+        run: flutter build apk --release --split-per-abi
       - uses: actions/upload-artifact@v4
         with:
           name: mileage-debug-apk
