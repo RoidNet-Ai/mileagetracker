@@ -23,14 +23,16 @@ for bad in ('18-12-2026', '31-12-2026', '01-12-2026', '14-12-2026'):
     if bad in flat:
         fail.append('date reversed: ' + bad)
 
-for unit in ('كيلومترات', 'أميال'):
-    if unit in flat:
-        break
-else:
-    fail.append('no Arabic unit word on the page')
-for unit in ('كيلومترات', 'أميال'):
+# Every distance on this page is a fraction, so every unit takes its singular
+# form: كيلومتر after 295.0 and ميل after 25.6.
+for unit in ('كيلومتر', 'ميل'):
+    if unit not in flat:
+        fail.append('unit missing: ' + unit)
     if unit[::-1] in flat:
-        fail.append('the unit word is reversed')
+        fail.append('unit reversed: ' + unit)
+for plural in ('كيلومترات', 'أميال', 'كيلومتران', 'ميلان'):
+    if plural in flat:
+        fail.append('plural or dual used with a fraction: ' + plural)
 
 # The extractor marks the direction changes it had to resolve; those marks are
 # not part of the line.
@@ -44,7 +46,7 @@ if not line:
     fail.append('summary line not found')
 else:
     i_trips = line.find('رحلات')
-    i_unit = max(line.find('كيلومترات'), line.find('أميال'))
+    i_unit = max(line.find('كيلومتر'), line.find('ميل'))
     i_amount = line.find('$')
     # Reading order on the page: the count, then the distance, then the amount.
     if not (i_trips < i_unit < i_amount):

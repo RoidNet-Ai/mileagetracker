@@ -41,6 +41,19 @@ class Strings {
 
   String _token(String value) => isolate ? '\u2066$value\u2069' : value;
 
+  /// A distance unit that agrees with the number in front of it. Arabic
+  /// takes the singular after a fraction and after eleven and up, the dual
+  /// after two, and the plural of quantity from three to ten. The other
+  /// languages use their abbreviation whatever the number.
+  String unitFor(double value, {required bool miles}) {
+    if (code != 'ar') return t(miles ? 'mi' : 'km');
+    final whole = value == value.roundToDouble();
+    final n = value.round();
+    if (whole && n == 2) return miles ? 'ميلان' : 'كيلومتران';
+    if (whole && n >= 3 && n <= 10) return miles ? 'أميال' : 'كيلومترات';
+    return miles ? 'ميل' : 'كيلومتر';
+  }
+
   /// A count of trips in the plural form this language actually uses. Arabic
   /// has three of them: one, two, three to ten, and eleven and up.
   String trips(int n) {
@@ -471,8 +484,8 @@ class Strings {
       'saveFailed': 'لم يتم الحفظ. الملف السابق سليم.',
       'reportsIntro': 'التقرير ملف عادي على هاتفك. شاركه مع محاسب أو عميل.',
       'add': 'إضافة',
-      'km': 'كيلومترات',
-      'mi': 'أميال',
+      'km': 'كيلومتر',
+      'mi': 'ميل',
       'hours': 'س',
       'minutes': 'د',
       'todayTotal': 'اليوم',

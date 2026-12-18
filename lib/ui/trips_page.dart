@@ -80,7 +80,7 @@ class TripRow extends StatelessWidget {
                     [
                       bidiIsolated(
                         '${Money.number(c.distanceIn(trip.effectiveKm, country), s.code)} '
-                        '${c.showMiles(country) ? s.t('mi') : s.t('km')}',
+                        '${s.unitFor(c.distanceIn(trip.effectiveKm, country), miles: c.showMiles(country))}',
                       ),
                       if (trip.client.trim().isNotEmpty) trip.client,
                       if (vehicle != null) vehicle.name,
@@ -330,7 +330,13 @@ class _TripEditorSheetState extends State<TripEditorSheet> {
               decoration: InputDecoration(
                 labelText: s.t('distance'),
                 suffixText:
-                    widget.controller.showMiles(country.code) ? s.t('mi') : s.t('km'),
+                    s.unitFor(
+                      widget.controller.distanceIn(
+                        widget.trip.effectiveKm,
+                        country.code,
+                      ),
+                      miles: widget.controller.showMiles(country.code),
+                    ),
               ),
             ),
             const SizedBox(height: 12),

@@ -37,8 +37,8 @@ class ReportBuilder {
 
   /// The unit the page shows: the word the app's own screens use, which in
   /// Arabic is a word and not an abbreviation.
-  String _unitWord(String countryCode, Strings s) =>
-      controller.showMiles(countryCode) ? s.t('mi') : s.t('km');
+  String _unitWord(String countryCode, Strings s, double value) =>
+      s.unitFor(value, miles: controller.showMiles(countryCode));
 
   String _distance(Trip t) => controller.distanceText(t.effectiveKm, t.countryCode);
 
@@ -215,7 +215,7 @@ class ReportBuilder {
                 (f.trips(trips.length), false),
                 ('  ·  ', false),
                 ('${Money.number(km, f.code)} ', true),
-                (f.t('km'), false),
+                (f.unitFor(km, miles: false), false),
                 ('  ·  ', false),
                 (
                   totals.entries
@@ -273,7 +273,7 @@ class ReportBuilder {
                     _cell(t.client, regular),
                     _cell(
                       '${Money.number(controller.distanceIn(t.effectiveKm, t.countryCode), f.code)} '
-                      '${_unitWord(t.countryCode, f)}',
+                      '${_unitWord(t.countryCode, f, controller.distanceIn(t.effectiveKm, t.countryCode))}',
                       regular,
                       align: pw.Alignment.centerRight,
                     ),

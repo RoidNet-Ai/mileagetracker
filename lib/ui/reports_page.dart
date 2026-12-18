@@ -242,7 +242,7 @@ class _ReportSheet extends StatelessWidget {
     final rest = trips.length - shown.length;
     final summary = [
       s.trips(trips.length),
-      '${Money.number(km, s.code)} ${s.t('km')}',
+      '${Money.number(km, s.code)} ${s.unitFor(km, miles: false)}',
       if (totals.isNotEmpty)
         totals.entries
             .map((e) => Money.amount(e.value, e.key, s.code))
@@ -362,7 +362,10 @@ class _ReportSheet extends StatelessWidget {
                       column(
                         bidiIsolated(
                           '${Money.number(controller.distanceIn(t.effectiveKm, t.countryCode), s.code)} '
-                          '${controller.showMiles(t.countryCode) ? s.t('mi') : s.t('km')}',
+                          '${s.unitFor(
+                            controller.distanceIn(t.effectiveKm, t.countryCode),
+                            miles: controller.showMiles(t.countryCode),
+                          )}',
                         ),
                         19,
                         end: true,
