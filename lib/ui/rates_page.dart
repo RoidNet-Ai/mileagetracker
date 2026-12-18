@@ -65,49 +65,114 @@ class _CountryCard extends StatelessWidget {
     final period = country.periodFor(today);
     final business = period?.rates[Purpose.business]?.first;
 
+    final source = period == null ? null : sourceById(period.sourceId);
+
     return InkWell(
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => CountryRatePage(country: country)),
       ),
       borderRadius: BorderRadius.circular(18),
       child: SectionCard(
+        padding: EdgeInsets.zero,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(s.t(country.nameKey),
-                      style: Theme.of(context).textTheme.titleMedium),
-                ),
-                if (country.hasPerUnitRate && business != null)
+            // The bands are the card's spine, not a strip inside it: the card
+            // is a citation, and the shape of the rate is its first line.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: TierBar(
+                tiers: business == null ? const [] : period!.rates[Purpose.business]!,
+                unitLabel: s.t('noRate'),
+                currency: country.currency,
+                hasRate: country.hasPerUnitRate && business != null,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(s.t(country.nameKey),
+                            style: Theme.of(context).textTheme.titleMedium),
+                      ),
+                      if (country.hasPerUnitRate && business != null)
+                        Text(
+                          Money.rate(business.rate, country.currency),
+                          style: TextStyle(
+                            fontFamily: AppType.displayFamily(false),
+                            fontSize: 26,
+                            fontWeight: AppType.displayWeight(false),
+                            color: p.route,
+                          ),
+                        )
+                      else
+                        Pill(text: s.t('noRate'), tone: PillTone.amber),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
                   Text(
-                    Money.rate(business.rate, country.currency),
-                    style: TextStyle(
-                      fontFamily: AppType.displayFamily(false),
-                      fontSize: 24,
-                      fontWeight: AppType.displayWeight(false),
-                      color: p.route,
+                    country.hasPerUnitRate
+                        ? '${country.unit == RateUnit.mile ? s.t('perMile') : s.t('perKm')}'
+                            '  ·  ${country.authority}'
+                        : country.authority,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  if (source != null) ...[
+                    const SizedBox(height: 12),
+                    // The document itself, as a drawn citation: what was read,
+                    // when it was read, and when it applies.
+                    Container(
+                      decoration: BoxDecoration(
+                        color: p.cardDeep,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border(
+                          left: BorderSide(color: p.route, width: 3),
+                        ),
+                      ),
+                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(Icons.description_outlined,
+                                  size: 15, color: p.route),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  source.docRef,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .bodySmall
+                                      ?.copyWith(color: p.ink),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          // Each fact is its own line with the Latin value in
+                          // a left-to-right isolate, so an Arabic card reads
+                          // "in force: 2026-07-01 to 2026-12-31" in that order
+                          // instead of having the dates reordered by the
+                          // paragraph direction.
+                          _CiteFact(label: s.t('inForce'), value: period!.label),
+                          const SizedBox(height: 3),
+                          _CiteFact(
+                            label: s.t('readOn'),
+                            value: s.d(source.retrievedOn),
+                          ),
+                        ],
+                      ),
                     ),
-                  )
-                else
-                  Pill(text: s.t('noRate'), tone: PillTone.amber),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              country.hasPerUnitRate
-                  ? '${country.unit == RateUnit.mile ? s.t('perMile') : s.t('perKm')}'
-                      '  ·  ${country.authority}'
-                  : country.authority,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 10),
-            TierBar(
-              tiers: business == null ? const [] : period!.rates[Purpose.business]!,
-              unitLabel: s.t('noRate'),
-              currency: country.currency,
-              hasRate: country.hasPerUnitRate && business != null,
+                  ],
+                ],
+              ),
             ),
           ],
         ),
@@ -341,4 +406,31 @@ class SourcesPage extends StatelessWidget {
 Future<void> _open(String url) async {
   final uri = Uri.parse(url);
   await launchUrl(uri, mode: LaunchMode.externalApplication);
+}
+
+/// One fact on a citation card: the label, then the value as its own token.
+class _CiteFact extends StatelessWidget {
+  const _CiteFact({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('$label: ', style: theme.textTheme.bodySmall),
+        Expanded(
+          child: Text(
+            '\u2066$value\u2069',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: AppPalette.of(context).ink,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }

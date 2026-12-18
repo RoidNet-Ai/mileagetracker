@@ -158,6 +158,78 @@ class _RoutePainter extends CustomPainter {
       old.progress != progress || old.marker != marker;
 }
 
+
+/// A day of driving as a road: how far that day ran, against the longest day
+/// on the screen. It is the shape of the week at a glance, drawn in the same
+/// language as the home road, and it never moves.
+class DayGlyph extends StatelessWidget {
+  const DayGlyph({super.key, required this.fraction, this.width = 56});
+
+  /// 0 to 1: this day's distance against the longest day shown.
+  final double fraction;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    return SizedBox(
+      width: width,
+      height: 14,
+      child: CustomPaint(
+        painter: _DayGlyphPainter(
+          fraction: fraction.clamp(0.0, 1.0),
+          line: p.line,
+          route: p.route,
+        ),
+      ),
+    );
+  }
+}
+
+class _DayGlyphPainter extends CustomPainter {
+  _DayGlyphPainter({
+    required this.fraction,
+    required this.line,
+    required this.route,
+  });
+
+  final double fraction;
+  final Color line;
+  final Color route;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final y = size.height / 2;
+    final start = Offset(0, y);
+    final end = Offset(size.width, y);
+    canvas.drawLine(
+      start,
+      end,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..strokeCap = StrokeCap.round
+        ..color = line,
+    );
+    if (fraction <= 0) return;
+    final at = Offset(size.width * fraction, y);
+    canvas.drawLine(
+      start,
+      at,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..strokeCap = StrokeCap.round
+        ..color = route,
+    );
+    canvas.drawCircle(at, 3.4, Paint()..color = route);
+  }
+
+  @override
+  bool shouldRepaint(_DayGlyphPainter old) =>
+      old.fraction != fraction || old.line != line || old.route != route;
+}
+
 /// A country's rate bands as one bar: the width of each band is how far it
 /// runs, and the label is the rate. It answers "how is this rate applied"
 /// faster than a paragraph.

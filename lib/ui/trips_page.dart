@@ -5,6 +5,7 @@ import '../core/theme/app_theme.dart';
 import '../data/models.dart';
 import '../data/providers.dart';
 import '../rates/rate_data.dart';
+import 'artwork.dart';
 import 'motion.dart';
 import 'widgets.dart';
 
@@ -135,6 +136,12 @@ class _TripsPageState extends State<TripsPage> {
     for (final t in trips) {
       byDay.putIfAbsent(_dayKey(t.startAt), () => []).add(t);
     }
+    // The longest day on the screen sets the scale for every day's glyph.
+    final dayKm = {
+      for (final entry in byDay.entries)
+        entry.key: entry.value.fold<double>(0, (sum, t) => sum + t.effectiveKm),
+    };
+    final longestDay = dayKm.values.fold<double>(0, (a, b) => a > b ? a : b);
 
     return Column(
       children: [
@@ -192,12 +199,25 @@ class _TripsPageState extends State<TripsPage> {
                     for (final (dayIndex, entry) in byDay.entries.indexed) ...[
                       Padding(
                         padding: const EdgeInsets.only(top: 14, bottom: 6),
-                        child: Text(
-                          _dayLabel(s, entry.value.first.startAt),
-                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                color: AppPalette.of(context).inkSoft,
-                                letterSpacing: 0.8,
-                              ),
+                        child: Row(
+                          children: [
+                            Text(
+                              _dayLabel(s, entry.value.first.startAt),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .labelMedium
+                                  ?.copyWith(
+                                    color: AppPalette.of(context).inkSoft,
+                                    letterSpacing: 0.8,
+                                  ),
+                            ),
+                            const SizedBox(width: 10),
+                            DayGlyph(
+                              fraction: longestDay == 0
+                                  ? 0
+                                  : (dayKm[entry.key] ?? 0) / longestDay,
+                            ),
+                          ],
                         ),
                       ),
                       EnterOnce(
