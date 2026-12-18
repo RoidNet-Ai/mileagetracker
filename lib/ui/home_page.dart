@@ -108,14 +108,19 @@ class _HomePageState extends State<HomePage> {
         c.trips.where((t) => !t.running && !t.startAt.isBefore(yearStart));
     final yearTotals = c.totalsByCurrency(yearTrips);
     final yearKm = c.distanceKmOf(yearTrips);
-    final headline = yearTotals.isEmpty
-        ? '-'
-        : yearTotals.entries
-            .map((e) => Money.amount(e.value, e.key, s.code))
-            .join('  ');
     final unit = c.showMiles(vehicle.countryCode) ? s.t('mi') : s.t('km');
     final yearDistance =
         Money.number(c.distanceIn(yearKm, vehicle.countryCode), s.code);
+    // With nothing claimed yet the big number is the distance, not a dash: on a
+    // first run the dash was the largest thing on the screen and said nothing.
+    final headline = yearTotals.isEmpty
+        ? '$yearDistance $unit'
+        : yearTotals.entries
+            .map((e) => Money.amount(e.value, e.key, s.code))
+            .join('  ');
+    final heroCaption = yearTotals.isEmpty
+        ? s.t('yearToDate')
+        : '${s.t('yearToDate')}  ·  $yearDistance $unit';
 
     final today = DateTime.now();
     final todayTrips = c.trips.where((t) =>
@@ -152,7 +157,7 @@ class _HomePageState extends State<HomePage> {
         ),
         RouteHero(
           headline: headline,
-          caption: '${s.t('yearToDate')}  ·  $yearDistance $unit',
+          caption: heroCaption,
           progress: _yearProgress(yearKm, vehicle.countryCode),
           running: running != null,
         ),
