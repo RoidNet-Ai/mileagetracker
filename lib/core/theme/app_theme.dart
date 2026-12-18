@@ -84,7 +84,12 @@ class AppType {
   static FontWeight displayWeight(bool arabic) =>
       arabic ? FontWeight.w800 : FontWeight.w700;
 
-  static List<String> fallbackFor(bool arabic) => const [];
+  /// The other family, so a label written in a language the screen is not set
+  /// in still has glyphs: the picker lists العربية in an English app, and a
+  /// client name like محمد appears in an English list. Without this those
+  /// render as empty boxes.
+  static List<String> fallbackFor(bool arabic) =>
+      arabic ? const [sansEn] : const [sansAr];
 }
 
 class AppTheme {
