@@ -58,8 +58,9 @@ class Strings {
   /// same two facts joined by a separator instead of brackets, because the
   /// renderer does not mirror ASCII brackets in right-to-left text and the
   /// pair came out on the wrong sides.
-  String distanceLabel(String unit) =>
-      isolate ? '${t('totalDistance')} · $unit' : '${t('totalDistance')} ($unit)';
+  String distanceLabel(String unit) => isolate
+      ? '${t('totalDistance')} بال$unit'
+      : '${t('totalDistance')} ($unit)';
 
   /// A count of trips in the plural form this language actually uses. Arabic
   /// has three of them: one, two, three to ten, and eleven and up.
