@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/app_theme.dart';
+import '../core/util/money.dart';
 import 'motion.dart';
 import '../rates/rate_data.dart';
 
@@ -214,7 +215,7 @@ class TierBar extends StatelessWidget {
                 ),
                 alignment: Alignment.center,
                 child: Text(
-                  '${_rate(tiers[i].rate)} $currency',
+                  Money.rate(tiers[i].rate, currency),
                   style: s.labelLarge?.copyWith(
                     color: i == 0 ? p.route : p.inkSoft,
                     fontSize: 13,
@@ -228,10 +229,6 @@ class TierBar extends StatelessWidget {
     );
   }
 
-  static String _rate(double rate) {
-    final cents = rate * 100;
-    return cents % 1 == 0 ? cents.toStringAsFixed(0) : cents.toStringAsFixed(1);
-  }
 }
 
 /// Seven bars: the last week of driving. Height is the day's distance, so the
