@@ -20,6 +20,7 @@ class AppController extends ChangeNotifier {
   List<Trip> get trips => store.data.trips;
   List<Vehicle> get vehicles => store.data.vehicles;
   List<Category> get categories => store.data.categories;
+  List<PeriodReading> get periodReadings => store.data.periodReadings;
   AppSettings get settings => store.data.settings;
 
   static Future<AppController> load() async {
@@ -54,6 +55,7 @@ class AppController extends ChangeNotifier {
       trips: trips,
       vehicles: [...vehicles, v],
       categories: categories,
+      periodReadings: data.periodReadings,
       settings: settings.copyWith(defaultVehicleId: settings.defaultVehicleId ?? v.id),
     ));
     notifyListeners();
@@ -67,6 +69,7 @@ class AppController extends ChangeNotifier {
       trips: trips,
       vehicles: vehicles,
       categories: categories,
+      periodReadings: data.periodReadings,
       settings: s,
     );
     notifyListeners();
@@ -91,6 +94,7 @@ class AppController extends ChangeNotifier {
       trips: [...trips, trip],
       vehicles: vehicles,
       categories: categories,
+      periodReadings: data.periodReadings,
       settings: settings,
     ));
     notifyListeners();
@@ -103,6 +107,7 @@ class AppController extends ChangeNotifier {
       trips: next,
       vehicles: vehicles,
       categories: categories,
+      periodReadings: data.periodReadings,
       settings: settings,
     ));
     notifyListeners();
@@ -113,9 +118,45 @@ class AppController extends ChangeNotifier {
       trips: trips.where((t) => t.id != id).toList(),
       vehicles: vehicles,
       categories: categories,
+      periodReadings: data.periodReadings,
       settings: settings,
     ));
     notifyListeners();
+  }
+
+  /// Saves the odometer at the two boundaries of a fiscal period. A later
+  /// entry for the same vehicle and the same period replaces the earlier one,
+  /// so a correction does not leave two readings claiming the same period.
+  Future<void> savePeriodReading(PeriodReading reading) async {
+    final next = [
+      for (final r in periodReadings)
+        if (!(r.vehicleId == reading.vehicleId &&
+            r.start.year == reading.start.year))
+          r,
+      reading,
+    ];
+    await store.replace(AppData(
+      trips: trips,
+      vehicles: vehicles,
+      categories: categories,
+      periodReadings: next,
+      settings: settings,
+    ));
+    notifyListeners();
+  }
+
+  /// The boundary reading that covers a range, or null when none was recorded.
+  PeriodReading? periodReadingFor(
+    String vehicleId,
+    DateTime from,
+    DateTime to,
+  ) {
+    final covering = periodReadings
+        .where((r) => r.vehicleId == vehicleId)
+        .where((r) => !r.start.isAfter(to) && !r.end.isBefore(from))
+        .toList()
+      ..sort((a, b) => b.start.compareTo(a.start));
+    return covering.isEmpty ? null : covering.first;
   }
 
   /// Merges [ids] into the earliest of them: the distance and the times are
@@ -159,6 +200,7 @@ class AppController extends ChangeNotifier {
       trips: next,
       vehicles: vehicles,
       categories: categories,
+      periodReadings: data.periodReadings,
       settings: settings,
     ));
     notifyListeners();

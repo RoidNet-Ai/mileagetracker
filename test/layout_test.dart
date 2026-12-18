@@ -106,6 +106,67 @@ void main() {
     });
   }
 
+  // The fiscal period readings card only appears for a range with a Canadian
+  // trip, so the tabs above never draw it. It gets its own pass at 320 points,
+  // in every language, with the reading fields filled in.
+  for (final lang in ['en', 'ar', 'tr', 'de']) {
+    testWidgets('the period readings card fits a 320pt phone ($lang)',
+        (tester) async {
+      tester.view.physicalSize = const Size(640, 1280);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(tester.view.reset);
+
+      controller.store.data = AppData(
+        trips: [
+          Trip(
+            id: 'c1',
+            vehicleId: 'v1',
+            purpose: Purpose.business,
+            categoryId: 'delivery',
+            countryCode: 'CA',
+            startAt: DateTime(2026, 12, 14, 8, 15),
+            endAt: DateTime(2026, 12, 14, 8, 52),
+            distanceKm: 41.2,
+            client: 'DoorDash',
+            startOdometer: 41260,
+            endOdometer: 41310,
+          ),
+        ],
+        vehicles: const [
+          Vehicle(
+            id: 'v1',
+            name: 'Mercedes-Benz Sprinter 3500 Cargo Van',
+            countryCode: 'CA',
+          ),
+        ],
+        categories: Category.defaults,
+        periodReadings: [
+          PeriodReading(
+            id: 'p1',
+            vehicleId: 'v1',
+            start: DateTime(2026, 1, 1),
+            startOdometer: 38410,
+            end: DateTime(2026, 12, 31),
+            endOdometer: 48966.4,
+          ),
+        ],
+        settings: AppSettings(language: lang, defaultVehicleId: 'v1'),
+      );
+
+      await tester.pumpWidget(MileageApp(controller: controller));
+      final labels = {
+        'en': 'Reports',
+        'ar': 'التقارير',
+        'tr': 'Raporlar',
+        'de': 'Berichte',
+      }[lang]!;
+      await tester.tap(find.text(labels).last);
+      await noOverflow(tester, 'reports with period readings $lang');
+      await tester.drag(find.byType(ListView), const Offset(0, -400));
+      await noOverflow(tester, 'reports scrolled $lang');
+    });
+  }
+
   testWidgets('the trip editor and the end-of-trip sheet fit', (tester) async {
     tester.view.physicalSize = const Size(640, 1280);
     tester.view.devicePixelRatio = 2.0;

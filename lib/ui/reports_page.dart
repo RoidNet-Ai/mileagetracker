@@ -155,6 +155,20 @@ class _ReportsPageState extends State<ReportsPage> {
             ],
           ),
         ),
+        // Canada's tax office asks for the odometer at the start and end of
+        // the fiscal period, which no date filter can produce. The card
+        // appears exactly where that requirement bites: a range with a
+        // Canadian trip in it.
+        if (trips.any((t) => t.countryCode == 'CA')) ...[
+          const SizedBox(height: 14),
+          _PeriodReadingsCard(
+            controller: c,
+            s: s,
+            trips: trips,
+            from: _from,
+            to: _to,
+          ),
+        ],
         const SizedBox(height: 18),
         // The report itself, drawn, so the button is not a guess about what
         // comes out. It settles once when the range or the client changes.
@@ -252,6 +266,9 @@ class _ReportSheet extends StatelessWidget {
             .map((e) => Money.amount(e.value, e.key, s.code))
             .join('  ·  '),
     ].join('  ·  ');
+
+    final boundary = ReportBuilder(controller).boundaryReadings(trips, from, to);
+    final coversCanada = trips.any((t) => t.countryCode == 'CA');
 
     final cell = Theme.of(context).textTheme.bodySmall?.copyWith(
           fontSize: 8,
@@ -396,6 +413,29 @@ class _ReportSheet extends StatelessWidget {
                     style: cell?.copyWith(fontSize: 9, color: p.inkSoft),
                   ),
                 ),
+              if (boundary.recorded.isNotEmpty ||
+                  (coversCanada && boundary.missing.isNotEmpty)) ...[
+                const SizedBox(height: 8),
+                for (final (_, r) in boundary.recorded) ...[
+                  Text(
+                    '${s.t('periodStartReading')}  '
+                    '${s.d(DateFormat('yyyy-MM-dd').format(r.start))}  ·  '
+                    '${bidiIsolated(Money.number(r.startOdometer, s.code))}',
+                    style: cell?.copyWith(fontSize: 8.5, color: p.inkSoft),
+                  ),
+                  Text(
+                    '${s.t('periodEndReading')}  '
+                    '${s.d(DateFormat('yyyy-MM-dd').format(r.end))}  ·  '
+                    '${bidiIsolated(Money.number(r.endOdometer, s.code))}',
+                    style: cell?.copyWith(fontSize: 8.5, color: p.inkSoft),
+                  ),
+                ],
+                if (coversCanada && boundary.missing.isNotEmpty)
+                  Text(
+                    s.t('periodReadingMissing'),
+                    style: cell?.copyWith(fontSize: 8.5, color: p.inkSoft),
+                  ),
+              ],
               const SizedBox(height: 8),
               Divider(height: 1, color: p.line),
               const SizedBox(height: 8),
@@ -428,6 +468,262 @@ class _ReportSheet extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The odometer at the two boundaries of a fiscal period, entered by hand.
+///
+/// It exists because Canada's CRA asks for "the odometer reading of each
+/// vehicle at the start and end of the fiscal period" and a range filter
+/// cannot produce that reading. The values are stored per vehicle and period
+/// and printed by the report; they are never derived from trips.
+class _PeriodReadingsCard extends StatefulWidget {
+  const _PeriodReadingsCard({
+    required this.controller,
+    required this.s,
+    required this.trips,
+    required this.from,
+    required this.to,
+  });
+
+  final AppController controller;
+  final Strings s;
+  final List<Trip> trips;
+  final DateTime from;
+  final DateTime to;
+
+  @override
+  State<_PeriodReadingsCard> createState() => _PeriodReadingsCardState();
+}
+
+class _PeriodReadingsCardState extends State<_PeriodReadingsCard> {
+  final _start = TextEditingController();
+  final _end = TextEditingController();
+  late DateTime _startDate = widget.from;
+  late DateTime _endDate = widget.to;
+  String? _vehicleId;
+  String? _error;
+  bool _saved = false;
+
+  List<Vehicle> get _vehicles {
+    final ids = <String>[];
+    for (final t in widget.trips) {
+      if (!ids.contains(t.vehicleId)) ids.add(t.vehicleId);
+    }
+    return widget.controller.vehicles.where((v) => ids.contains(v.id)).toList();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _vehicleId = _vehicles.isEmpty ? null : _vehicles.first.id;
+    _load();
+  }
+
+  void _load() {
+    final id = _vehicleId;
+    if (id == null) return;
+    final r = widget.controller.periodReadingFor(id, widget.from, widget.to);
+    if (r == null) {
+      _start.text = '';
+      _end.text = '';
+      _startDate = widget.from;
+      _endDate = widget.to;
+      return;
+    }
+    _start.text = _format(r.startOdometer);
+    _end.text = _format(r.endOdometer);
+    _startDate = r.start;
+    _endDate = r.end;
+  }
+
+  /// Whole numbers stay whole; a decimal is kept as the person typed it.
+  static String _format(double v) =>
+      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
+
+  static double? _parse(String text) =>
+      double.tryParse(text.replaceAll(' ', '').replaceAll(',', '.'));
+
+  Future<void> _pickDate({required bool isStart}) async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: isStart ? _startDate : _endDate,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(DateTime.now().year + 2, 12, 31),
+    );
+    if (picked == null) return;
+    setState(() {
+      if (isStart) {
+        _startDate = picked;
+      } else {
+        _endDate = picked;
+      }
+    });
+  }
+
+  Future<void> _save() async {
+    final s = widget.s;
+    final id = _vehicleId;
+    final a = _parse(_start.text);
+    final b = _parse(_end.text);
+    if (id == null) return;
+    if (a == null || b == null) {
+      setState(() {
+        _error = s.t('enterBothReadings');
+        _saved = false;
+      });
+      return;
+    }
+    if (b < a) {
+      setState(() {
+        _error = s.t('endBelowStart');
+        _saved = false;
+      });
+      return;
+    }
+    await widget.controller.savePeriodReading(PeriodReading(
+      id: '${DateTime.now().microsecondsSinceEpoch}',
+      vehicleId: id,
+      start: DateTime(_startDate.year, _startDate.month, _startDate.day),
+      startOdometer: a,
+      end: DateTime(_endDate.year, _endDate.month, _endDate.day),
+      endOdometer: b,
+    ));
+    if (!mounted) return;
+    setState(() {
+      _error = null;
+      _saved = true;
+    });
+  }
+
+  @override
+  void dispose() {
+    _start.dispose();
+    _end.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.s;
+    final p = AppPalette.of(context);
+    final vehicles = _vehicles;
+    if (vehicles.isEmpty) return const SizedBox.shrink();
+    return SectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            s.t('fiscalPeriodReadings'),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 6),
+          Text(s.t('fiscalPeriodIntro'), style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: 12),
+          if (vehicles.length > 1) ...[
+            DropdownButtonFormField<String>(
+              initialValue: _vehicleId,
+              isExpanded: true,
+              decoration: InputDecoration(
+                isDense: true,
+                labelText: s.t('vehicle'),
+              ),
+              items: [
+                for (final v in vehicles)
+                  DropdownMenuItem<String>(value: v.id, child: Text(v.name)),
+              ],
+              onChanged: (v) => setState(() {
+                _vehicleId = v;
+                _saved = false;
+                _load();
+              }),
+            ),
+            const SizedBox(height: 10),
+          ],
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => _pickDate(isStart: true),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      '${s.t('periodStartDate')}  '
+                      '${s.d(DateFormat('yyyy-MM-dd').format(_startDate))}',
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => _pickDate(isStart: false),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      '${s.t('periodEndDate')}  '
+                      '${s.d(DateFormat('yyyy-MM-dd').format(_endDate))}',
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          // One field per row, full width: two half-width fields cut their
+          // labels to "Odometer at …" on a 320-point phone, and the label is
+          // the only thing that says which end of the period is meant.
+          TextField(
+            controller: _start,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              isDense: true,
+              labelText: s.t('odometerStart'),
+            ),
+            onChanged: (_) {
+              if (_saved) setState(() => _saved = false);
+            },
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _end,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              isDense: true,
+              labelText: s.t('odometerEnd'),
+            ),
+            onChanged: (_) {
+              if (_saved) setState(() => _saved = false);
+            },
+          ),
+          const SizedBox(height: 12),
+          // The button takes the width and the answer sits under it: side by
+          // side, the label and the note together ran past a 320-point phone.
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: _save,
+              child: Text(s.t('saveReadings')),
+            ),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              _error!,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.inkSoft),
+            ),
+          ] else if (_saved) ...[
+            const SizedBox(height: 8),
+            Text(
+              s.t('readingsSaved'),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.earned),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

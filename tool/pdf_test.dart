@@ -87,6 +87,90 @@ void main() {
     controller = AppController(store);
   });
 
+  // Canada asks for the odometer at the two boundaries of the fiscal period.
+  // Two pages are written: one where the person recorded the readings, and one
+  // where they did not, so both sentences can be read off the file.
+  for (final recorded in const [true, false]) {
+    test('writes the Canada page, readings ${recorded ? 'recorded' : 'missing'}',
+        () async {
+      final caStore = await AppStore.open(
+        await Directory.systemTemp.createTemp('mileage_ca'),
+      );
+      final trips = [
+        for (final t in _sampleTrips())
+          Trip(
+            id: t.id,
+            vehicleId: t.vehicleId,
+            purpose: t.purpose,
+            categoryId: t.categoryId,
+            countryCode: 'CA',
+            startAt: t.startAt,
+            endAt: t.endAt,
+            distanceKm: t.distanceKm,
+            client: t.client,
+            startOdometer: t.startOdometer,
+            endOdometer: t.endOdometer,
+          ),
+      ];
+      await caStore.replace(AppData(
+        trips: trips,
+        vehicles: const [
+          Vehicle(id: 'v1', name: 'Transit Van', countryCode: 'CA'),
+        ],
+        categories: Category.defaults,
+        settings: const AppSettings(language: 'en', defaultVehicleId: 'v1'),
+        periodReadings: recorded
+            ? [
+                PeriodReading(
+                  id: 'p1',
+                  vehicleId: 'v1',
+                  start: DateTime(2026, 1, 1),
+                  startOdometer: 38410.0,
+                  end: DateTime(2026, 12, 31),
+                  endOdometer: 48966.4,
+                ),
+              ]
+            : const [],
+      ));
+      final ca = AppController(caStore);
+      final builder = ReportBuilder(ca);
+      final from = DateTime(2026, 12, 1);
+      final to = DateTime(2026, 12, 18);
+      final selected = builder.select(from: from, to: to);
+
+      final boundary = builder.boundaryReadings(selected, from, to);
+      expect(boundary.recorded.length, recorded ? 1 : 0);
+      expect(boundary.missing.length, recorded ? 0 : 1);
+
+      final pdf = await builder.pdf(
+        trips: selected,
+        from: from,
+        to: to,
+        arabic: false,
+        s: Strings('en'),
+      );
+      final saved = File(
+          'test/shots/pdf/report_ca_${recorded ? 'recorded' : 'missing'}.pdf');
+      await saved.writeAsBytes(await File(pdf.path).readAsBytes(), flush: true);
+      expect(await saved.length(), greaterThan(4000));
+
+      // The same page in Arabic, where the new lines have to sit right to
+      // left without swallowing the space before a date.
+      if (recorded) {
+        final ar = await builder.pdf(
+          trips: selected,
+          from: from,
+          to: to,
+          arabic: true,
+          s: Strings('ar'),
+        );
+        final savedAr = File('test/shots/pdf/report_ca_ar.pdf');
+        await savedAr.writeAsBytes(await File(ar.path).readAsBytes(), flush: true);
+        expect(await savedAr.length(), greaterThan(4000));
+      }
+    });
+  }
+
   for (final code in const ['en', 'ar', 'tr', 'de']) {
     test('writes the $code report', () async {
       final s = Strings(code);

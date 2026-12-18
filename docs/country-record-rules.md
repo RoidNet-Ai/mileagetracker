@@ -55,8 +55,10 @@ Two authorities ask for the same fields, and the trip form carries them:
   The app does this by design: the stop sheet opens the moment the trip ends.
 - **Odometer at the start and the end of the period.** Canada asks for it for
   each vehicle. The report now prints both, taken from the first reading entered
-  in the range and the last: "Odometer at the start of the range 41,260.0 ·
-  Odometer at the end of the range 41,505.8".
+  in the range and the last: "First reading in the range 41,260.0
+  (2026-12-14) · Last reading in the range 41,505.8 (2026-12-18)". These are
+  labelled as readings inside the range, with their dates, and are never
+  called the period's opening and closing odometer.
 
 Still open, and not fixed silently:
 
@@ -90,3 +92,33 @@ Still open, and not fixed silently:
    it. An empty row is a finding, not a gap to fill with a guess.
 4. A page that refuses a plain fetcher is opened in a browser before the row is
    called unread. A refusal to a fetcher is not the absence of a source.
+
+## Odometer at the boundaries of a fiscal period (Canada)
+
+Source, read 2026-12-18: Canada Revenue Agency, "Motor vehicle records",
+page modified 2026-08-31,
+https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/sole-proprietorships-partnerships/business-expenses/motor-vehicle-expenses/motor-vehicle-records.html
+
+- "Record the odometer reading of each vehicle at the start and end of the
+  fiscal period."
+- "If you change motor vehicles during the fiscal period, record the dates of
+  the changes and the odometer reading when you buy, sell, or trade the
+  vehicle."
+- A full logbook carries, for each business trip, the date, the destination,
+  the purpose and the number of kilometres.
+
+What the app does with it: a period reading is stored per vehicle with the
+period's own two dates and two odometer values (`PeriodReading`). The report
+prints them only when they were recorded, and a report over Canadian trips
+that has none says "Odometer at the start and end of the period not recorded"
+instead of printing the first and last reading inside the range as if they
+were the boundaries. The readings are entered by hand on the reports screen;
+they are never derived from trips.
+
+Open, not done:
+- A vehicle change inside the period (dates, and the odometer at buy, sell or
+  trade) is not recorded yet.
+- The base-year and three-month sample logbook, and the six-year retention of
+  the full-year logbook, remain rules the app states but does not administer.
+- The Canadian export is not called compliant until the boundary readings and
+  the vehicle-change record exist.

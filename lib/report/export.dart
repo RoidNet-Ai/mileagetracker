@@ -68,6 +68,33 @@ class ReportBuilder {
     return t == null ? '-' : DateFormat('yyyy-MM-dd').format(t.startAt);
   }
 
+  /// The odometer at the period's two boundaries, per vehicle in the range,
+  /// and the vehicles that have none recorded. The page and the drawn sheet
+  /// both read from here, so they cannot disagree about what was recorded.
+  ({List<(String, PeriodReading)> recorded, List<String> missing})
+      boundaryReadings(List<Trip> trips, DateTime from, DateTime to) {
+    final ids = <String>[];
+    for (final t in trips) {
+      if (!ids.contains(t.vehicleId)) ids.add(t.vehicleId);
+    }
+    final recorded = <(String, PeriodReading)>[];
+    final missing = <String>[];
+    for (final id in ids) {
+      final name = controller.vehicles
+              .where((v) => v.id == id)
+              .map((v) => v.name)
+              .firstOrNull ??
+          '';
+      final r = controller.periodReadingFor(id, from, to);
+      if (r == null) {
+        missing.add(name);
+      } else {
+        recorded.add((name, r));
+      }
+    }
+    return (recorded: recorded, missing: missing);
+  }
+
   String _unitWord(String countryCode, Strings s, double value) =>
       s.unitFor(value, miles: controller.showMiles(countryCode));
 
@@ -211,6 +238,16 @@ class ReportBuilder {
     }
 
     final range = _isoRange(from, to);
+
+    // The odometer at the fiscal period's own boundaries, when the person
+    // recorded it. This is a different fact from the first and last reading
+    // logged inside the range, and the page never substitutes one for the
+    // other: Canada's tax office asks for the reading at the start and end of
+    // the period, and no date filter can produce it.
+    final boundary = boundaryReadings(trips, from, to);
+    final recordedReadings = boundary.recorded;
+    final missingReadings = boundary.missing;
+    final coversCanada = _countriesIn(trips).contains('CA');
     final doc = pw.Document();
     final totals = controller.totalsByCurrency(trips);
     final km = controller.distanceKmOf(trips);
@@ -354,6 +391,79 @@ class ReportBuilder {
               ),
             ),
           ],
+          for (final (name, r) in recordedReadings) ...[
+            pw.SizedBox(height: 10),
+            _edge(
+              arabic,
+              runs(
+                [
+                  ('${f.t('periodStartReading')} ', false),
+                  if (recordedReadings.length > 1 && name.isNotEmpty)
+                    ('$name  ', false),
+                  ('${_reading(r.startOdometer)} '
+                      '(${DateFormat('yyyy-MM-dd').format(r.start)})', true),
+                ],
+                size: 9,
+                color: PdfColors.grey800,
+              ),
+            ),
+            pw.SizedBox(height: 3),
+            _edge(
+              arabic,
+              runs(
+                [
+                  ('${f.t('periodEndReading')} ', false),
+                  if (recordedReadings.length > 1 && name.isNotEmpty)
+                    ('$name  ', false),
+                  ('${_reading(r.endOdometer)} '
+                      '(${DateFormat('yyyy-MM-dd').format(r.end)})', true),
+                ],
+                size: 9,
+                color: PdfColors.grey800,
+              ),
+            ),
+            pw.SizedBox(height: 3),
+            _edge(
+              arabic,
+              runs(
+                [
+                  ('${f.t('periodDistance')} ', false),
+                  // The number keeps its own direction and the unit is the
+                  // word this language uses, so an Arabic page does not print
+                  // a Latin "km" in the middle of an Arabic sentence.
+                  ('${_reading(r.distance)} ', true),
+                  (
+                    ' ${_unitWord(
+                      controller.vehicles
+                              .where((v) => v.id == r.vehicleId)
+                              .map((v) => v.countryCode)
+                              .firstOrNull ??
+                          'CA',
+                      f,
+                      r.distance,
+                    )}',
+                    false
+                  ),
+                ],
+                size: 9,
+                color: PdfColors.grey800,
+              ),
+            ),
+          ],
+          // A report over Canadian trips says out loud when the boundary
+          // readings are missing, rather than letting the range's first and
+          // last readings stand in for them.
+          if (coversCanada && missingReadings.isNotEmpty) ...[
+            pw.SizedBox(height: 10),
+            _edge(
+              arabic,
+              runs(
+                [(f.t('periodReadingMissing'), false)],
+                size: 9,
+                color: PdfColors.grey700,
+              ),
+            ),
+          ],
           pw.SizedBox(height: 18),
           pw.Text(f.t('rateBasis'), style: pw.TextStyle(font: boldFont, fontSize: 13)),
           pw.SizedBox(height: 6),
@@ -370,18 +480,26 @@ class ReportBuilder {
                   for (final period in countryByCode(countryCode)
                       .periods
                       .where((p) => _periodUsed(trips, countryCode, p)))
+                    // The dates and the source address go on their own lines:
+                    // a row of runs cannot wrap, so a long address in the same
+                    // row ran past the page margin and was cut off. The
+                    // address is broken at a slash, with nothing added.
                     _edge(
                       arabic,
                       runs(
                         [
                           (_isoRange(period.from, period.to ?? period.from), true),
-                          ('  ·  ', true),
-                          (countryByCode(countryCode).authorityUrl, true),
                         ],
                         size: 8,
                         color: PdfColors.grey700,
                       ),
                     ),
+                    for (final piece
+                        in _urlLines(countryByCode(countryCode).authorityUrl))
+                      _edge(
+                        arabic,
+                        runs([(piece, true)], size: 8, color: PdfColors.grey700),
+                      ),
                 ],
               ),
             ),
@@ -415,6 +533,22 @@ class ReportBuilder {
     final file = File(p.join(folder.path, name));
     await file.writeAsBytes(await doc.save(), flush: true);
     return file;
+  }
+
+  /// A long source address, broken at a slash so it stays on the page. No
+  /// character is added or removed: the pieces are the address itself.
+  static List<String> _urlLines(String url, {int width = 96}) {
+    if (url.length <= width) return [url];
+    final out = <String>[];
+    var rest = url;
+    while (rest.length > width) {
+      final cut = rest.lastIndexOf('/', width);
+      final at = cut > width ~/ 2 ? cut + 1 : width;
+      out.add(rest.substring(0, at));
+      rest = rest.substring(at);
+    }
+    if (rest.isNotEmpty) out.add(rest);
+    return out;
   }
 
   /// An amount for the page. The on-screen form carries left-to-right

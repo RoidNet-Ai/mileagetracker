@@ -56,12 +56,17 @@ class AppData {
     required this.vehicles,
     required this.categories,
     required this.settings,
+    this.periodReadings = const [],
   });
 
   final List<Trip> trips;
   final List<Vehicle> vehicles;
   final List<Category> categories;
   final AppSettings settings;
+
+  /// Odometer readings at the boundaries of a fiscal period, per vehicle.
+  /// Kept beside the trips because they are evidence the trips cannot carry.
+  final List<PeriodReading> periodReadings;
 
   static AppData empty() => AppData(
         trips: [],
@@ -71,8 +76,9 @@ class AppData {
       );
 
   Map<String, dynamic> toJson() => {
-        'schemaVersion': 1,
+        'schemaVersion': 2,
         'trips': trips.map((t) => t.toJson()).toList(),
+        'periodReadings': periodReadings.map((r) => r.toJson()).toList(),
         'vehicles': vehicles.map((v) => v.toJson()).toList(),
         'categories': categories.map((c) => c.toJson()).toList(),
         'settings': settings.toJson(),
@@ -91,6 +97,11 @@ class AppData {
         settings: AppSettings.fromJson(
           (j['settings'] as Map<String, dynamic>?) ?? const {},
         ),
+        // A log written before this record existed simply has none, which is
+        // the truth: nobody has recorded a boundary reading yet.
+        periodReadings: ((j['periodReadings'] as List?) ?? const [])
+            .map((e) => PeriodReading.fromJson(e as Map<String, dynamic>))
+            .toList(),
       );
 }
 

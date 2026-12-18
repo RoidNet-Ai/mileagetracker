@@ -108,6 +108,55 @@ class Vehicle {
       );
 }
 
+/// The odometer at the two boundaries of a fiscal period, kept as its own
+/// record.
+///
+/// The Canada Revenue Agency asks for "the odometer reading of each vehicle at
+/// the start and end of the fiscal period". A date filter cannot produce that
+/// reading: the first trip logged inside a range is not the reading at the
+/// range's start, and calling it one would put a false number in front of a
+/// tax office. So the person records the two readings with the period's own
+/// dates, and the app keeps them.
+class PeriodReading {
+  const PeriodReading({
+    required this.id,
+    required this.vehicleId,
+    required this.start,
+    required this.startOdometer,
+    required this.end,
+    required this.endOdometer,
+  });
+
+  final String id;
+  final String vehicleId;
+  final DateTime start;
+  final double startOdometer;
+  final DateTime end;
+  final double endOdometer;
+
+  /// What the meter moved over the period. The tax share is claimed distance
+  /// divided by this, so the two figures have to come from the same source.
+  double get distance => endOdometer - startOdometer;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'vehicleId': vehicleId,
+        'start': start.toIso8601String(),
+        'startOdometer': startOdometer,
+        'end': end.toIso8601String(),
+        'endOdometer': endOdometer,
+      };
+
+  factory PeriodReading.fromJson(Map<String, dynamic> j) => PeriodReading(
+        id: j['id'] as String,
+        vehicleId: (j['vehicleId'] as String?) ?? '',
+        start: DateTime.parse(j['start'] as String).toLocal(),
+        startOdometer: ((j['startOdometer'] as num?) ?? 0).toDouble(),
+        end: DateTime.parse(j['end'] as String).toLocal(),
+        endOdometer: ((j['endOdometer'] as num?) ?? 0).toDouble(),
+      );
+}
+
 class Trip {
   const Trip({
     required this.id,
