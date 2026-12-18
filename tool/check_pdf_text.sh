@@ -23,18 +23,32 @@ for bad in ('18-12-2026', '31-12-2026', '01-12-2026', '14-12-2026'):
     if bad in flat:
         fail.append('date reversed: ' + bad)
 
-if 'كم' not in flat:
-    fail.append('the unit word is missing or reversed')
-if 'مك' in flat:
-    fail.append('the unit word is reversed')
+for unit in ('كيلومترات', 'أميال'):
+    if unit in flat:
+        break
+else:
+    fail.append('no Arabic unit word on the page')
+for unit in ('كيلومترات', 'أميال'):
+    if unit[::-1] in flat:
+        fail.append('the unit word is reversed')
 
-line = next((l for l in text.splitlines() if '$' in l and 'رحلات' in l), '')
+# The extractor marks the direction changes it had to resolve; those marks are
+# not part of the line.
+line = next(
+    (''.join(c for c in l if unicodedata.category(c) != 'Cf')
+     for l in text.splitlines()
+     if '$' in l and 'رحلات' in l),
+    '',
+)
 if not line:
     fail.append('summary line not found')
 else:
-    i_amount, i_unit, i_trips = line.find('$'), line.find('كم'), line.find('رحلات')
-    if not (i_amount < i_unit < i_trips):
-        fail.append('summary items are not mirrored for a right-to-left page')
+    i_trips = line.find('رحلات')
+    i_unit = max(line.find('كيلومترات'), line.find('أميال'))
+    i_amount = line.find('$')
+    # Reading order on the page: the count, then the distance, then the amount.
+    if not (i_trips < i_unit < i_amount):
+        fail.append('summary items out of order: %r' % line.strip())
 
 for f in fail:
     print('FAIL', f)

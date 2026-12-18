@@ -362,7 +362,7 @@ class _ReportSheet extends StatelessWidget {
                       column(
                         bidiIsolated(
                           '${Money.number(controller.distanceIn(t.effectiveKm, t.countryCode), s.code)} '
-                          '${controller.showMiles(t.countryCode) ? 'mi' : 'km'}',
+                          '${controller.showMiles(t.countryCode) ? s.t('mi') : s.t('km')}',
                         ),
                         19,
                         end: true,

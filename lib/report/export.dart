@@ -30,8 +30,15 @@ class ReportBuilder {
       ..sort((a, b) => a.startAt.compareTo(b.startAt));
   }
 
+  /// The unit a spreadsheet gets: Latin, so the column stays sortable and
+  /// summable in any locale.
   String _unit(String countryCode) =>
       controller.showMiles(countryCode) ? 'mi' : 'km';
+
+  /// The unit the page shows: the word the app's own screens use, which in
+  /// Arabic is a word and not an abbreviation.
+  String _unitWord(String countryCode, Strings s) =>
+      controller.showMiles(countryCode) ? s.t('mi') : s.t('km');
 
   String _distance(Trip t) => controller.distanceText(t.effectiveKm, t.countryCode);
 
@@ -266,7 +273,7 @@ class ReportBuilder {
                     _cell(t.client, regular),
                     _cell(
                       '${Money.number(controller.distanceIn(t.effectiveKm, t.countryCode), f.code)} '
-                      '${_unit(t.countryCode)}',
+                      '${_unitWord(t.countryCode, f)}',
                       regular,
                       align: pw.Alignment.centerRight,
                     ),
