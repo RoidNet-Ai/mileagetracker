@@ -108,7 +108,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     await expectLater(
       find.byType(MileageApp),
-      matchesGoldenFile('shots/$name.png'),
+      matchesGoldenFile('../test/shots/$name.png'),
     );
   }
 
