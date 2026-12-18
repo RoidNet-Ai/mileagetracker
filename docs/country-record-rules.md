@@ -14,7 +14,7 @@ Read on 2026-12-18.
 | United States | Internal Revenue Service | 3 years from filing; 6 years where income is under-reported by more than 25%; indefinitely if no return was filed or the return was fraudulent | https://www.irs.gov/businesses/small-businesses-self-employed/how-long-should-i-keep-records (page updated 30 June 2026) |
 | United Kingdom | HM Revenue & Customs | At least 5 years after the 31 January submission deadline of the tax year; 15 months after filing where the return is more than 4 years late | https://www.gov.uk/self-employed-records/how-long-to-keep-your-records |
 | Canada | Canada Revenue Agency | Six years from the end of the last tax year the records relate to; six years from filing if the return was late; longer where an objection or appeal is open | https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/keeping-records/where-keep-your-records-long-request-permission-destroy-them-early.html |
-| Australia | Australian Taxation Office | Not read yet | not yet read |
+| Australia | Australian Taxation Office | 5 years from the date the tax return is lodged; different periods apply to some decline-in-value claims | https://www.ato.gov.au/individuals-and-families/income-deductions-offsets-and-records/records-you-need-to-keep (last updated 8 June 2026) |
 | Germany | Bundesministerium der Finanzen | Not read yet: the Abgabenordnung page at gesetze-im-internet.de returns no text to a fetcher | not yet read |
 | Turkey | Gelir İdaresi Başkanlığı | Not read yet: the consolidated law page returned nothing, and the PDF export stopped before article 253 | not yet read |
 
@@ -23,11 +23,17 @@ Read on 2026-12-18.
 | Country | Requirement | Source |
 | --- | --- | --- |
 | Australia | A logbook covering at least 12 continuous weeks, broadly representative of the travel, recording for every work-related journey the reason and purpose, the destination, the odometer reading at the start and at the end, and the total kilometres; plus odometer readings at the start and end of the logbook period. Each journey is entered at the end of the journey or as soon as possible after it. | https://www.ato.gov.au/individuals-and-families/income-deductions-offsets-and-records/deductions-you-can-claim/work-related-deductions/cars-transport-and-travel/motor-vehicle-and-car-expenses/expenses-for-a-car-you-own-or-lease/logbook-method (last updated 12 June 2026) |
-| United States | Not read yet: the substantiation rules are in Publication 463 and have not been read in this pass | not yet read |
+| United States | Partly read. The IRS requires supporting documents for an expense to identify the payee, the amount paid, proof of payment, the date incurred and a description showing it was a business expense; a combination of documents may be needed to substantiate all the elements. Transportation expenses must be substantiated under Publication 463, whose element list (amount, time, place, business purpose) has not been read in this pass. | https://www.irs.gov/businesses/small-businesses-self-employed/what-kind-of-records-should-i-keep (page last reviewed 3 August 2026) |
 | United Kingdom | Not read yet: the record HMRC expects for simplified mileage has not been read in this pass | not yet read |
 | Canada | Not read yet | not yet read |
 | Germany | Not read yet: the Fahrtenbuch content rules have not been read in this pass | not yet read |
 | Turkey | Not read yet | not yet read |
+
+Australia also settles the format question, which matters for the odometer
+photo: the ATO accepts records in paper or electronic form, including photos of
+written evidence, provided a copy is a true and clear copy of the original. The
+photo the app stores is evidence of the odometer reading, not a substitute for
+the reading itself, and it is kept beside the number.
 
 ## What this already means for the app
 
