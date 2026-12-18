@@ -93,4 +93,43 @@ void main() {
       matchesGoldenFile('../test/shots/narrow_editor.png'),
     );
   });
+
+  // Settings and rates at 320 points, in all four languages: the two screens
+  // with the most text per row, which is where a narrow phone shows it first.
+  for (final lang in const ['en', 'ar', 'tr', 'de']) {
+    testWidgets('narrow settings and rates ($lang)', (tester) async {
+      tester.view.physicalSize = const Size(640, 1280);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(tester.view.reset);
+
+      await tester.runAsync(
+        () => controller.saveSettings(
+          controller.settings.copyWith(language: lang),
+        ),
+      );
+      await tester.pumpWidget(MileageApp(controller: controller));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      final labels = <String, Map<String, String>>{
+        'en': {'rates': 'Rates', 'settings': 'Settings'},
+        'ar': {'rates': 'الأسعار', 'settings': 'الإعدادات'},
+        'tr': {'rates': 'Oranlar', 'settings': 'Ayarlar'},
+        'de': {'rates': 'Sätze', 'settings': 'Optionen'},
+      }[lang]!;
+
+      await tester.tap(find.textContaining(labels['rates']!).last);
+      await tester.pump(const Duration(milliseconds: 400));
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('../test/shots/narrow_rates_$lang.png'),
+      );
+
+      await tester.tap(find.textContaining(labels['settings']!).last);
+      await tester.pump(const Duration(milliseconds: 400));
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('../test/shots/narrow_settings_$lang.png'),
+      );
+    });
+  }
 }
