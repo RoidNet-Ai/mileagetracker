@@ -67,8 +67,12 @@ class SectionCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: p.line),
       ),
-      padding: padding,
-      child: Column(
+      padding: EdgeInsets.zero,
+      child: Material(
+        type: MaterialType.transparency,
+        child: Padding(
+          padding: padding,
+          child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (title != null) ...[
@@ -84,6 +88,8 @@ class SectionCard extends StatelessWidget {
           ],
           child,
         ],
+          ),
+        ),
       ),
     );
   }
