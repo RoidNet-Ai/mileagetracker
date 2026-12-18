@@ -97,16 +97,22 @@ class _RoutePainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..color = line.withValues(alpha: 0.7);
 
-    final path = Path()
-      ..moveTo(-20, size.height * 0.78)
+    // The road itself runs past both edges so it reads as a road rather than
+    // a line that stops, but the marker is measured on an inset copy of the
+    // same curve, so at either end of the year it stays on the screen instead
+    // of being cut in half by the edge.
+    Path curve(double left, double right) => Path()
+      ..moveTo(left, size.height * 0.78)
       ..cubicTo(
         size.width * 0.26,
         size.height * 0.54,
         size.width * 0.58,
         size.height * 0.96,
-        size.width + 24,
+        right,
         size.height * 0.70,
       );
+
+    final path = curve(-20, size.width + 24);
 
     canvas.drawPath(path, base);
 
@@ -135,7 +141,9 @@ class _RoutePainter extends CustomPainter {
     }
 
     // The marker sits where the log has reached.
-    final at = metric.getTangentForOffset(metric.length * progress);
+    final markerMetric = curve(20, size.width - 20).computeMetrics().first;
+    final at =
+        markerMetric.getTangentForOffset(markerMetric.length * progress);
     if (at != null) {
       canvas.drawCircle(
         at.position,
