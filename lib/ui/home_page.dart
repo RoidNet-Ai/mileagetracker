@@ -29,6 +29,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   final _odometer = TextEditingController();
+  final _running = ValueNotifier<bool>(false);
   Timer? _ticker;
 
   @override
@@ -38,13 +39,16 @@ class _HomePageState extends State<HomePage> {
     // completely still: no wake-ups, no frames, nothing draining the battery.
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
-      if (AppScope.of(context).runningTrip != null) setState(() {});
+      // The flag is set in build, so the timer never touches the widget tree
+      // from outside a frame.
+      if (_running.value) setState(() {});
     });
   }
 
   @override
   void dispose() {
     _ticker?.cancel();
+    _running.dispose();
     _odometer.dispose();
     super.dispose();
   }
@@ -72,6 +76,7 @@ class _HomePageState extends State<HomePage> {
     final s = Strings.of(context);
     final p = AppPalette.of(context);
     final running = c.runningTrip;
+    _running.value = running != null;
     final vehicle = c.currentVehicle;
 
     if (vehicle == null) {
