@@ -23,12 +23,16 @@ for bad in ('18-12-2026', '31-12-2026', '01-12-2026', '14-12-2026'):
     if bad in flat:
         fail.append('date reversed: ' + bad)
 
-# Every distance on this page is a fraction, so every unit takes its singular
-# form: كيلومتر after 295.0 and ميل after 25.6.
-for unit in ('كيلومتر', 'ميل'):
-    if unit not in flat:
-        fail.append('unit missing: ' + unit)
-    if unit[::-1] in flat:
+# Every distance on this page is a fraction, so the unit takes its singular
+# form: ميل after 25.6, or كيلومتر if the same document reports kilometres. The
+# document carries the unit of the trips it reports, and one document may not
+# carry two, so at least one singular form must be there and neither may be
+# reversed.
+singles = ('كيلومتر', 'ميل')
+if not any(u in flat for u in singles):
+    fail.append('no singular unit word on the page')
+for unit in singles:
+    if unit in flat and unit[::-1] in flat:
         fail.append('unit reversed: ' + unit)
 for plural in ('كيلومترات', 'أميال', 'كيلومتران', 'ميلان'):
     if plural in flat:

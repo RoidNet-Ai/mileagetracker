@@ -214,6 +214,18 @@ class AppController extends ChangeNotifier {
         _ => countryByCode(countryCode).unit == RateUnit.mile,
       };
 
+  /// Whether a set of trips is read in miles: true only when every trip in it
+  /// belongs to a country that reads miles. A mixed range falls back to
+  /// kilometres, because one summary cannot carry two units.
+  bool rangeUsesMiles(Iterable<Trip> selected) {
+    var any = false;
+    for (final t in selected) {
+      any = true;
+      if (!showMiles(t.countryCode)) return false;
+    }
+    return any;
+  }
+
   /// A distance in the unit it is shown in, as a number, so the screen can
   /// print it with the reader's decimal separator.
   double distanceIn(double km, String countryCode) =>

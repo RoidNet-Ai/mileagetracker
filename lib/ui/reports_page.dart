@@ -238,11 +238,15 @@ class _ReportSheet extends StatelessWidget {
     final p = AppPalette.of(context);
     final totals = controller.totalsByCurrency(trips);
     final km = controller.distanceKmOf(trips);
+    final miles = controller.rangeUsesMiles(trips);
+    final distance =
+        trips.isEmpty ? 0.0 : controller.distanceIn(km, trips.first.countryCode);
     final shown = trips.take(_shown).toList();
     final rest = trips.length - shown.length;
     final summary = [
       s.trips(trips.length),
-      '${Money.number(km, s.code)} ${s.unitFor(km, miles: false)}',
+      '${Money.number(distance, s.code)} '
+          '${s.unitFor(distance, miles: miles)}',
       if (totals.isNotEmpty)
         totals.entries
             .map((e) => Money.amount(e.value, e.key, s.code))

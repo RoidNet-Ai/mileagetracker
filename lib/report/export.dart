@@ -183,6 +183,9 @@ class ReportBuilder {
     final doc = pw.Document();
     final totals = controller.totalsByCurrency(trips);
     final km = controller.distanceKmOf(trips);
+    final miles = controller.rangeUsesMiles(trips);
+    final distance =
+        trips.isEmpty ? 0.0 : controller.distanceIn(km, trips.first.countryCode);
 
     doc.addPage(
       pw.MultiPage(
@@ -214,8 +217,8 @@ class ReportBuilder {
               [
                 (f.trips(trips.length), false),
                 ('  ·  ', false),
-                ('${Money.number(km, f.code)} ', true),
-                (f.unitFor(km, miles: false), false),
+                ('${Money.number(distance, f.code)} ', true),
+                (f.unitFor(distance, miles: miles), false),
                 ('  ·  ', false),
                 (
                   totals.entries
