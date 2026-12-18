@@ -8,8 +8,15 @@ import 'digits.dart';
 /// themselves, not as a translation of English word order, and each one keeps
 /// its own currency and unit words.
 class Strings {
-  Strings(this.code);
+  Strings(this.code, {this.isolate = true});
   final String code;
+
+  /// Whether values carry direction marks. A screen needs them; a PDF lays
+  /// out its own runs, and the marks would print there as empty boxes.
+  final bool isolate;
+
+  /// The same language, writing values without direction marks.
+  Strings get forFile => isolate ? Strings(code, isolate: false) : this;
 
   static const List<String> supported = ['en', 'ar', 'tr', 'de'];
 
@@ -27,10 +34,12 @@ class Strings {
   /// the dates intact and the joining word comes from the language rather
   /// than from English.
   String range(DateTime from, DateTime? to) {
-    final a = '\u2066${_isoDate(from)}\u2069';
+    final a = _token(_isoDate(from));
     if (to == null) return t('sinceDate', {'date': a});
-    return t('rangeTo', {'from': a, 'to': '\u2066${_isoDate(to)}\u2069'});
+    return t('rangeTo', {'from': a, 'to': _token(_isoDate(to))});
   }
+
+  String _token(String value) => isolate ? '\u2066$value\u2069' : value;
 
   /// A count of trips in the plural form this language actually uses. Arabic
   /// has three of them: one, two, three to ten, and eleven and up.
@@ -54,7 +63,7 @@ class Strings {
   /// The trips a previewed page does not show, as a single token so the plus
   /// stays on the correct side of the number in a right-to-left line.
   String moreTrips(int n) {
-    final token = '\u2066+$n\u2069';
+    final token = _token('+$n');
     switch (code) {
       case 'ar':
         if (n >= 3 && n <= 10) return '$token رحلات أخرى';
@@ -85,7 +94,8 @@ class Strings {
   }
 
   /// A numeral the user will read: Latin digits 0-9 in every language.
-  String d(String value) => bidiNumbers(latinDigits(value));
+  String d(String value) =>
+      isolate ? bidiNumbers(latinDigits(value)) : latinDigits(value);
 
   static Map<String, String> get arabicTable => _table['ar']!;
   static Iterable<String> get debugKeys =>

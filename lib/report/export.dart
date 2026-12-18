@@ -125,6 +125,9 @@ class ReportBuilder {
     required bool arabic,
     required Strings s,
   }) async {
+    // The file writes its own values: no direction marks, which would print
+    // as empty boxes on the page.
+    final f = s.forFile;
     final regular = pw.Font.ttf(
       await rootBundle.load(
         arabic
@@ -155,24 +158,24 @@ class ReportBuilder {
           alignment: arabic ? pw.Alignment.centerRight : pw.Alignment.centerLeft,
           margin: const pw.EdgeInsets.only(bottom: 12),
           child: pw.Text(
-            '${s.t('mileageLog')}  ${s.range(from, to)}',
+            '${f.t('mileageLog')}  ${f.range(from, to)}',
             style: pw.TextStyle(font: bold, fontSize: 11, color: PdfColors.grey700),
           ),
         ),
         build: (context) => [
           pw.Text(
-            s.t('mileageReport'),
+            f.t('mileageReport'),
             style: pw.TextStyle(font: bold, fontSize: 22),
           ),
           pw.SizedBox(height: 4),
           pw.Text(
-            '${s.trips(trips.length)}  ·  '
-            '${km.toStringAsFixed(1)} ${s.t('km')}  ·  '
-            '${totals.entries.map((e) => _amount(e.value, e.key, s)).join('  ')}',
+            '${f.trips(trips.length)}  ·  '
+            '${Money.number(km, f.code)} ${f.t('km')}  ·  '
+            '${totals.entries.map((e) => _amount(e.value, e.key, f)).join('  ')}',
             style: const pw.TextStyle(fontSize: 11, color: PdfColors.grey800),
           ),
           if (client != null && client.isNotEmpty)
-            pw.Text('${s.t('client')}: $client',
+            pw.Text('${f.t('client')}: $client',
                 style: const pw.TextStyle(fontSize: 11, color: PdfColors.grey800)),
           pw.SizedBox(height: 14),
           pw.Table(
@@ -191,18 +194,18 @@ class ReportBuilder {
             children: [
               pw.TableRow(
                 decoration: const pw.BoxDecoration(color: PdfColors.grey200),
-                children: [
-                  _cell(s.t('date'), bold),
-                  _cell(s.t('vehicle'), bold),
-                  _cell(s.t('purpose'), bold),
-                  _cell(s.t('client'), bold),
-                  _cell(s.t('distance'), bold),
-                  _cell(s.t('amount'), bold),
-                ],
+                children: _order(arabic, [
+                  _cell(f.t('date'), bold),
+                  _cell(f.t('vehicle'), bold),
+                  _cell(f.t('purpose'), bold),
+                  _cell(f.t('client'), bold),
+                  _cell(f.t('distance'), bold, align: pw.Alignment.centerRight),
+                  _cell(f.t('amount'), bold, align: pw.Alignment.centerRight),
+                ]),
               ),
               for (final t in trips)
                 pw.TableRow(
-                  children: [
+                  children: _order(arabic, [
                     _cell(DateFormat('yyyy-MM-dd HH:mm').format(t.startAt), regular),
                     _cell(
                       controller.vehicles
@@ -212,25 +215,31 @@ class ReportBuilder {
                           '',
                       regular,
                     ),
-                    _cell(s.purposeLabel(t.purpose.name), regular),
+                    _cell(f.purposeLabel(t.purpose.name), regular),
                     _cell(t.client, regular),
-                    _cell('${_distance(t)} ${_unit(t.countryCode)}', regular),
+                    _cell(
+                      '${Money.number(controller.distanceIn(t.effectiveKm, t.countryCode), f.code)} '
+                      '${_unit(t.countryCode)}',
+                      regular,
+                      align: pw.Alignment.centerRight,
+                    ),
                     _cell(
                       controller.quoteFor(t).claimable
                           ? _amount(
                               controller.quoteFor(t).amount,
                               controller.quoteFor(t).currency,
-                              s,
+                              f,
                             )
                           : '-',
                       regular,
+                      align: pw.Alignment.centerRight,
                     ),
-                  ],
+                  ]),
                 ),
             ],
           ),
           pw.SizedBox(height: 18),
-          pw.Text(s.t('rateBasis'), style: pw.TextStyle(font: bold, fontSize: 13)),
+          pw.Text(f.t('rateBasis'), style: pw.TextStyle(font: bold, fontSize: 13)),
           pw.SizedBox(height: 6),
           for (final countryCode in _countriesIn(trips))
             pw.Padding(
@@ -246,7 +255,7 @@ class ReportBuilder {
                       .periods
                       .where((p) => _periodUsed(trips, countryCode, p)))
                     pw.Text(
-                      '${s.range(period.from, period.to)}  ·  '
+                      '${f.range(period.from, period.to)}  ·  '
                       '${countryByCode(countryCode).authorityUrl}',
                       style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
                     ),
@@ -255,8 +264,8 @@ class ReportBuilder {
             ),
           pw.SizedBox(height: 10),
           pw.Text(
-            '${s.t('reportNote')} '
-            '${s.t('generatedOn')} ${s.d(DateFormat('yyyy-MM-dd').format(DateTime.now()))}',
+            '${f.t('reportNote')} '
+            '${f.t('generatedOn')} ${f.d(DateFormat('yyyy-MM-dd').format(DateTime.now()))}',
             style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
           ),
         ],
@@ -281,9 +290,28 @@ class ReportBuilder {
           .replaceAll('\u2066', '')
           .replaceAll('\u2069', '');
 
-  static pw.Widget _cell(String text, pw.Font font) => pw.Padding(
+  /// An Arabic page reads from the right, so its first column is the
+  /// rightmost one. The pdf table lays its children out left to right
+  /// whatever the page direction, so the order is set here.
+  static List<pw.Widget> _order(bool arabic, List<pw.Widget> cells) =>
+      arabic ? cells.reversed.toList() : cells;
+
+  static pw.Widget _cell(
+    String text,
+    pw.Font font, {
+    pw.Alignment? align,
+  }) =>
+      pw.Padding(
         padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 3),
-        child: pw.Text(text, style: pw.TextStyle(font: font, fontSize: 9)),
+        child: pw.Text(
+          text,
+          style: pw.TextStyle(font: font, fontSize: 9),
+          textAlign: align == null
+              ? pw.TextAlign.left
+              : align == pw.Alignment.centerRight
+                  ? pw.TextAlign.right
+                  : pw.TextAlign.left,
+        ),
       );
 
   static Set<String> _countriesIn(List<Trip> trips) =>

@@ -188,6 +188,9 @@ void main() {
 
     await tester.tap(find.text('التقارير').last);
     await shot(tester, '10_reports_ar');
+
+    await tester.tap(find.text('الإعدادات').last);
+    await shot(tester, '13_settings_ar');
   });
 
   testWidgets('turkish and german screens', (tester) async {

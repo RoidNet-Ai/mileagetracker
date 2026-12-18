@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/billing.dart';
 import '../core/config/app_config.dart';
+import '../core/l10n/bidi.dart';
 import '../core/l10n/strings.dart';
 import '../core/theme/app_theme.dart';
 import '../data/models.dart';
@@ -23,8 +24,14 @@ class SettingsPage extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
       children: [
-        PageHeader(kicker: s.t('tabSettings'), title: s.t('about')),
+        PageHeader(kicker: s.t('about'), title: s.t('tabSettings')),
         const SizedBox(height: 16),
+        // The whole configuration of a mileage log in one plate: the vehicle
+        // the trips belong to, the country whose rates apply to it, the unit
+        // its distances are read in, and the plan. Everything below this is
+        // the detail of those four facts.
+        _VehiclePlate(controller: c),
+        const SizedBox(height: 12),
         SectionCard(
           title: s.t('language'),
           child: Column(
@@ -263,6 +270,129 @@ class _ChoiceRow extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The plate: a registration document, drawn. It does not move.
+class _VehiclePlate extends StatelessWidget {
+  const _VehiclePlate({required this.controller});
+
+  final AppController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Strings.of(context);
+    final p = AppPalette.of(context);
+    final theme = Theme.of(context);
+    final vehicle = controller.currentVehicle;
+    final country = vehicle == null ? null : countryByCode(vehicle.countryCode);
+    final unit = vehicle == null
+        ? s.t('unitsAuto')
+        : controller.showMiles(vehicle.countryCode)
+            ? s.t('unitsMi')
+            : s.t('unitsKm');
+
+    return Container(
+      decoration: BoxDecoration(
+        color: p.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: p.line),
+      ),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      s.t('vehicle').toUpperCase(),
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: p.route,
+                        letterSpacing: 1.1,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      vehicle?.name ?? s.t('newVehicle'),
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (vehicle != null && vehicle.plate.trim().isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        // A plate is Latin and digits mixed: one token, or an
+                        // Arabic screen reorders it.
+                        bidiIsolated(vehicle.plate),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: p.inkSoft,
+                          letterSpacing: 1.2,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              ValueListenableBuilder<bool>(
+                valueListenable: Billing.isPro,
+                builder: (context, pro, _) => Pill(
+                  text: pro ? s.t('proActive') : s.t('proFree'),
+                  tone: pro ? PillTone.earned : PillTone.neutral,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Divider(height: 1, color: p.line),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _PlateFact(
+                  label: s.t('country'),
+                  value: country == null ? '-' : s.t(country.nameKey),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: _PlateFact(label: s.t('units'), value: unit)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One stamped fact on the plate.
+class _PlateFact extends StatelessWidget {
+  const _PlateFact({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final p = AppPalette.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: theme.textTheme.labelSmall?.copyWith(color: p.inkSoft),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+        ),
+      ],
     );
   }
 }
