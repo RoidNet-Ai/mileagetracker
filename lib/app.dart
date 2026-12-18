@@ -12,12 +12,41 @@ import 'ui/reports_page.dart';
 import 'ui/settings_page.dart';
 import 'ui/trips_page.dart';
 
-class MileageApp extends StatelessWidget {
+class MileageApp extends StatefulWidget {
   const MileageApp({super.key, required this.controller});
   final AppController controller;
 
   @override
+  State<MileageApp> createState() => _MileageAppState();
+}
+
+class _MileageAppState extends State<MileageApp>
+    with WidgetsBindingObserver {
+  bool _resumed = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Nothing animates while the app is in the background: the tickers are
+    // switched off, not merely unseen.
+    final resumed = state == AppLifecycleState.resumed;
+    if (resumed != _resumed) setState(() => _resumed = resumed);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final controller = widget.controller;
     final language = controller.settings.language;
     return AppScope(
       controller: controller,
@@ -25,7 +54,9 @@ class MileageApp extends StatelessWidget {
         animation: controller,
         builder: (context, _) {
           final chosen = language == 'system' ? null : Locale(language);
-          return MaterialApp(
+          return TickerMode(
+            enabled: _resumed,
+            child: MaterialApp(
             title: AppConfig.appNameEn,
             debugShowCheckedModeBanner: false,
             theme: AppTheme.build(Brightness.light, arabic: language == 'ar'),
@@ -37,6 +68,7 @@ class MileageApp extends StatelessWidget {
               GlobalWidgetsLocalizations.delegate,
             ],
             home: const RootShell(),
+          ),
           );
         },
       ),

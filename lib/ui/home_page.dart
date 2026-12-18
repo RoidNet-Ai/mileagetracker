@@ -14,6 +14,7 @@ import '../data/providers.dart';
 import '../rates/rate_data.dart';
 import '../rates/rate_engine.dart';
 import 'artwork.dart';
+import 'motion.dart';
 import 'trips_page.dart';
 import 'widgets.dart';
 
@@ -256,7 +257,13 @@ class _HomePageState extends State<HomePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Pill(text: s.t('runningNow'), tone: PillTone.amber),
+          Row(
+            children: [
+              Pill(text: s.t('runningNow'), tone: PillTone.amber),
+              const SizedBox(width: 10),
+              BreathingDot(color: p.amber, active: true),
+            ],
+          ),
           const SizedBox(height: 12),
           Text(
             s.d('$hh:$mm:$ss'),

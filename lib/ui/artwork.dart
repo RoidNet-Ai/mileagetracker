@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/app_theme.dart';
+import 'motion.dart';
 import '../rates/rate_data.dart';
 
 /// Artwork drawn by code, in this app's own subject: a road, a distance, a
@@ -31,13 +32,17 @@ class RouteHero extends StatelessWidget {
     final p = AppPalette.of(context);
     return SizedBox(
       height: 196,
-      child: CustomPaint(
-        painter: _RoutePainter(
-          line: p.line,
-          route: p.route,
-          marker: running ? p.amber : p.earned,
-          progress: progress.clamp(0.0, 1.0),
-        ),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween<double>(begin: 0, end: progress.clamp(0.0, 1.0)),
+        duration: Motion.of(context, Motion.travel),
+        curve: Curves.easeInOutCubic,
+        builder: (context, travelled, _) => CustomPaint(
+          painter: _RoutePainter(
+            line: p.line,
+            route: p.route,
+            marker: running ? p.amber : p.earned,
+            progress: travelled,
+          ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
           child: Column(
@@ -57,6 +62,7 @@ class RouteHero extends StatelessWidget {
               const SizedBox(height: 6),
               Text(caption, style: Theme.of(context).textTheme.bodySmall),
             ],
+          ),
           ),
         ),
       ),

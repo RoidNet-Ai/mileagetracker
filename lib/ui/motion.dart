@@ -1,0 +1,234 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../core/theme/app_theme.dart';
+
+/// Motion in this app has three jobs and no others: show that a number changed,
+/// show where a trip has got to, and show that something was completed. Every
+/// animation here is short, ends at rest, and stops entirely for anyone who has
+/// asked their phone to reduce motion.
+class Motion {
+  Motion._();
+
+  static const Duration quick = Duration(milliseconds: 160);
+  static const Duration count = Duration(milliseconds: 620);
+  static const Duration travel = Duration(milliseconds: 900);
+  static const Duration breath = Duration(milliseconds: 2400);
+
+  static bool reduced(BuildContext context) =>
+      MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+
+  static Duration of(BuildContext context, Duration duration) =>
+      reduced(context) ? Duration.zero : duration;
+}
+
+/// A number that counts to its new value instead of jumping, so the eye can
+/// follow what changed. It starts from the value it was showing, not from zero,
+/// so a small change is a small movement.
+class AnimatedNumber extends StatefulWidget {
+  const AnimatedNumber({
+    super.key,
+    required this.value,
+    required this.format,
+    this.style,
+    this.duration,
+  });
+
+  final double value;
+  final String Function(double) format;
+  final TextStyle? style;
+  final Duration? duration;
+
+  @override
+  State<AnimatedNumber> createState() => _AnimatedNumberState();
+}
+
+class _AnimatedNumberState extends State<AnimatedNumber> {
+  late double _from = widget.value;
+
+  @override
+  void didUpdateWidget(AnimatedNumber old) {
+    super.didUpdateWidget(old);
+    _from = old.value;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = widget.duration ?? Motion.count;
+    if (Motion.reduced(context) || _from == widget.value) {
+      return Text(widget.format(widget.value), style: widget.style);
+    }
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: _from, end: widget.value),
+      duration: duration,
+      curve: Curves.easeOutCubic,
+      builder: (context, value, _) => Text(widget.format(value), style: widget.style),
+    );
+  }
+}
+
+/// A marker that breathes while a trip is running: a slow expansion and
+/// contraction of the ring around it, so a glance tells you the log is live
+/// without any text. It stops when the trip stops, and never starts at all
+/// under reduce-motion.
+class BreathingDot extends StatefulWidget {
+  const BreathingDot({super.key, required this.color, this.size = 16, this.active = true});
+  final Color color;
+  final double size;
+  final bool active;
+
+  @override
+  State<BreathingDot> createState() => _BreathingDotState();
+}
+
+class _BreathingDotState extends State<BreathingDot>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: Motion.breath,
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(BreathingDot old) {
+    super.didUpdateWidget(old);
+    _sync();
+  }
+
+  void _sync() {
+    final shouldRun = widget.active && !Motion.reduced(context);
+    if (shouldRun && !_controller.isAnimating) {
+      _controller.repeat(reverse: true);
+    } else if (!shouldRun && _controller.isAnimating) {
+      _controller.stop();
+      _controller.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final t = Curves.easeInOut.transform(_controller.value);
+        return Container(
+          width: widget.size,
+          height: widget.size,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: widget.color,
+            boxShadow: [
+              BoxShadow(
+                color: widget.color.withValues(alpha: 0.18 + 0.16 * t),
+                blurRadius: 4 + 10 * t,
+                spreadRadius: 1 + 5 * t,
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// The reward when a day's logging is finished: the week's bar for today rises
+/// into place and settles once. No confetti, no sound, nothing that repeats.
+class EarnedSettle extends StatefulWidget {
+  const EarnedSettle({super.key, required this.child, required this.trigger});
+  final Widget child;
+  final Object trigger;
+
+  @override
+  State<EarnedSettle> createState() => _EarnedSettleState();
+}
+
+class _EarnedSettleState extends State<EarnedSettle>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 520),
+  );
+
+  @override
+  void didUpdateWidget(EarnedSettle old) {
+    super.didUpdateWidget(old);
+    if (old.trigger != widget.trigger && !Motion.reduced(context)) {
+      _controller.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (Motion.reduced(context)) return widget.child;
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        final t = Curves.easeOutBack.transform(_controller.value.clamp(0.0, 1.0));
+        return Transform.scale(scale: 0.97 + 0.03 * t, child: child);
+      },
+      child: widget.child,
+    );
+  }
+}
+
+/// A fade with a short upward drift, used for every route change so a screen
+/// never cuts in.
+class FadeThroughTransition extends PageTransitionsBuilder {
+  const FadeThroughTransition();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (Motion.reduced(context)) return child;
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+    return FadeTransition(
+      opacity: curved,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, 0.02),
+          end: Offset.zero,
+        ).animate(curved),
+        child: child,
+      ),
+    );
+  }
+}
+
+/// The display weight and family a big figure is set in, so a figure that
+/// animates and a figure that does not still look identical.
+TextStyle figureStyle(BuildContext context, {double size = 26, Color? color}) {
+  final arabic = Localizations.localeOf(context).languageCode == 'ar';
+  final p = AppPalette.of(context);
+  return TextStyle(
+    fontFamily: AppType.displayFamily(arabic),
+    fontSize: size,
+    fontWeight: AppType.displayWeight(arabic),
+    height: 1.1,
+    color: color ?? p.ink,
+  );
+}

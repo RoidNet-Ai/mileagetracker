@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../ui/motion.dart';
+
 /// The app's own colours: asphalt ink, a route blue for figures, an amber for
 /// the running trip, and a green for what the year has earned. Deliberately
 /// quiet, because the screen is read in a parked car in daylight.
@@ -140,6 +142,12 @@ class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
+      pageTransitionsTheme: PageTransitionsTheme(
+        builders: {
+          for (final platform in TargetPlatform.values)
+            platform: const FadeThroughTransition(),
+        },
+      ),
       brightness: brightness,
       colorScheme: scheme,
       fontFamily: family,
