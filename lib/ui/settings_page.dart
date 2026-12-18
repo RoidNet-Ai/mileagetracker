@@ -34,15 +34,10 @@ class SettingsPage extends StatelessWidget {
                 'tr': 'Türkçe',
                 'de': 'Deutsch',
               }.entries)
-                RadioListTile<String>(
-                  value: entry.key,
-                  groupValue: c.settings.language,
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(entry.value ?? s.t('unitsAuto')),
-                  onChanged: (v) async {
-                    if (v == null) return;
-                    await c.saveSettings(c.settings.copyWith(language: v));
-                  },
+                _ChoiceRow(
+                  label: entry.value ?? s.t('unitsAuto'),
+                  selected: c.settings.language == entry.key,
+                  onTap: () => c.saveSettings(c.settings.copyWith(language: entry.key)),
                 ),
             ],
           ),
@@ -57,15 +52,10 @@ class SettingsPage extends StatelessWidget {
                 'km': 'unitsKm',
                 'mi': 'unitsMi',
               }.entries)
-                RadioListTile<String>(
-                  value: entry.key,
-                  groupValue: c.settings.unitMode,
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(s.t(entry.value)),
-                  onChanged: (v) async {
-                    if (v == null) return;
-                    await c.saveSettings(c.settings.copyWith(unitMode: v));
-                  },
+                _ChoiceRow(
+                  label: s.t(entry.value),
+                  selected: c.settings.unitMode == entry.key,
+                  onTap: () => c.saveSettings(c.settings.copyWith(unitMode: entry.key)),
                 ),
             ],
           ),
@@ -205,5 +195,38 @@ class SettingsPage extends StatelessWidget {
     name.dispose();
     plate.dispose();
     odo.dispose();
+  }
+}
+
+/// One choice in a list: the label, and a check when it is the chosen one.
+class _ChoiceRow extends StatelessWidget {
+  const _ChoiceRow({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 2),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(label, style: Theme.of(context).textTheme.bodyLarge),
+            ),
+            if (selected) Icon(Icons.check, color: p.route, size: 20),
+          ],
+        ),
+      ),
+    );
   }
 }
