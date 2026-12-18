@@ -22,6 +22,68 @@ class Strings {
     return d(value);
   }
 
+  /// A rate period as this language writes it. Both dates stay in Latin
+  /// digits and each one is isolated left-to-right, so an Arabic line keeps
+  /// the dates intact and the joining word comes from the language rather
+  /// than from English.
+  String range(DateTime from, DateTime? to) {
+    final a = '\u2066${_isoDate(from)}\u2069';
+    if (to == null) return t('sinceDate', {'date': a});
+    return t('rangeTo', {'from': a, 'to': '\u2066${_isoDate(to)}\u2069'});
+  }
+
+  /// A count of trips in the plural form this language actually uses. Arabic
+  /// has three of them: one, two, three to ten, and eleven and up.
+  String trips(int n) {
+    final num = d('$n');
+    switch (code) {
+      case 'ar':
+        if (n == 1) return 'رحلة واحدة';
+        if (n == 2) return 'رحلتان';
+        if (n >= 3 && n <= 10) return '$num رحلات';
+        return '$num رحلة';
+      case 'tr':
+        return '$num yolculuk';
+      case 'de':
+        return n == 1 ? '1 Fahrt' : '$num Fahrten';
+      default:
+        return n == 1 ? '1 trip' : '$num trips';
+    }
+  }
+
+  /// The trips a previewed page does not show, as a single token so the plus
+  /// stays on the correct side of the number in a right-to-left line.
+  String moreTrips(int n) {
+    final token = '\u2066+$n\u2069';
+    switch (code) {
+      case 'ar':
+        if (n >= 3 && n <= 10) return '$token رحلات أخرى';
+        return '$token رحلة أخرى';
+      case 'tr':
+        return '$token yolculuk daha';
+      case 'de':
+        return '$token weitere Fahrten';
+      default:
+        return '$token more';
+    }
+  }
+
+  /// The purpose of a trip in this language.
+  String purposeLabel(String id) => t(switch (id) {
+        'personal' => 'purposePersonal',
+        'medical' => 'purposeMedical',
+        'moving' => 'purposeMoving',
+        'charity' => 'purposeCharity',
+        'commute' => 'purposeCommute',
+        _ => 'purposeBusiness',
+      });
+
+  static String _isoDate(DateTime d) {
+    final m = d.month.toString().padLeft(2, '0');
+    final day = d.day.toString().padLeft(2, '0');
+    return '${d.year}-$m-$day';
+  }
+
   /// A numeral the user will read: Latin digits 0-9 in every language.
   String d(String value) => bidiNumbers(latinDigits(value));
 
@@ -93,6 +155,13 @@ class Strings {
       'ratesKicker': 'By country',
       'authority': 'Tax authority',
       'inForce': 'In force',
+      'mileageLog': 'Mileage log',
+      'moreRows': '+{n} more',
+      'mileageReport': 'Mileage report',
+      'date': 'Date',
+      'amount': 'Amount',
+      'rangeTo': '{from} to {to}',
+      'sinceDate': 'from {date}',
       'noRate': 'No per-kilometre rate',
       'sources': 'Sources',
       'viewSources': 'See every source',
@@ -273,6 +342,13 @@ class Strings {
       'ratesKicker': 'حسب الدولة',
       'authority': 'الجهة الضريبية',
       'inForce': 'ساري',
+      'mileageLog': 'سجل المسافات',
+      'moreRows': '+{n} رحلة أخرى',
+      'mileageReport': 'تقرير المسافات',
+      'date': 'التاريخ',
+      'amount': 'المبلغ',
+      'rangeTo': '{from} إلى {to}',
+      'sinceDate': 'من {date}',
       'noRate': 'لا يوجد سعر لكل كيلومتر',
       'sources': 'المصادر',
       'viewSources': 'اعرض كل المصادر',
@@ -453,6 +529,13 @@ class Strings {
       'ratesKicker': 'Ülkeye göre',
       'authority': 'Vergi idaresi',
       'inForce': 'Yürürlükte',
+      'mileageLog': 'Kilometre günlüğü',
+      'moreRows': '+{n} yolculuk daha',
+      'mileageReport': 'Kilometre raporu',
+      'date': 'Tarih',
+      'amount': 'Tutar',
+      'rangeTo': '{from} – {to}',
+      'sinceDate': '{date} tarihinden itibaren',
       'noRate': 'Kilometre başına oran yok',
       'sources': 'Kaynaklar',
       'viewSources': 'Tüm kaynakları gör',
@@ -486,8 +569,8 @@ class Strings {
       'aboutBody': 'Sınırsız elle kayıt ücretsizdir ve ücretsiz kalacaktır. Hesap yok, yükleme yok, yolculuk sınırı yok.',
       'offline': 'İnternetsiz çalışır',
       'noAccount': 'Hesap yok',
-      'exportCsv': 'CSV olarak dışa aktar',
-      'exportPdf': 'PDF olarak dışa aktar',
+      'exportCsv': 'CSV aktar',
+      'exportPdf': 'PDF aktar',
       'reportsTitle': 'Raporlar',
       'reportsKicker': 'Tarih aralığı ve müşteriye göre',
       'fromDate': 'Başlangıç',
@@ -603,7 +686,7 @@ class Strings {
       'tabTrips': 'Fahrten',
       'tabRates': 'Sätze',
       'tabReports': 'Berichte',
-      'tabSettings': 'Einstellungen',
+      'tabSettings': 'Optionen',
       'startTrip': 'Fahrt starten',
       'stopTrip': 'Fahrt beenden',
       'runningNow': 'Fahrt läuft',
@@ -633,6 +716,13 @@ class Strings {
       'ratesKicker': 'Nach Land',
       'authority': 'Finanzbehörde',
       'inForce': 'Gültig',
+      'mileageLog': 'Fahrtenbuch',
+      'moreRows': '+{n} weitere Fahrten',
+      'mileageReport': 'Fahrtenbericht',
+      'date': 'Datum',
+      'amount': 'Betrag',
+      'rangeTo': '{from} bis {to}',
+      'sinceDate': 'ab {date}',
       'noRate': 'Kein Satz je Kilometer',
       'sources': 'Quellen',
       'viewSources': 'Alle Quellen ansehen',
@@ -666,8 +756,8 @@ class Strings {
       'aboutBody': 'Unbegrenztes manuelles Erfassen ist kostenlos und bleibt es. Kein Konto, kein Hochladen, keine Begrenzung der Fahrten.',
       'offline': 'Funktioniert offline',
       'noAccount': 'Kein Konto',
-      'exportCsv': 'CSV exportieren',
-      'exportPdf': 'PDF exportieren',
+      'exportCsv': 'Als CSV',
+      'exportPdf': 'Als PDF',
       'reportsTitle': 'Berichte',
       'reportsKicker': 'Nach Zeitraum und Kunde',
       'fromDate': 'Von',

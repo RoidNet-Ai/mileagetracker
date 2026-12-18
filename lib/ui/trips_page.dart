@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/l10n/bidi.dart';
 import '../core/l10n/strings.dart';
 import '../core/theme/app_theme.dart';
+import '../core/util/money.dart';
 import '../data/models.dart';
 import '../data/providers.dart';
 import '../rates/rate_data.dart';
@@ -76,8 +78,10 @@ class TripRow extends StatelessWidget {
                   const SizedBox(height: 3),
                   Text(
                     [
-                      '${c.distanceText(trip.effectiveKm, country)} '
-                          '${c.showMiles(country) ? s.t('mi') : s.t('km')}',
+                      bidiIsolated(
+                        '${Money.number(c.distanceIn(trip.effectiveKm, country), s.code)} '
+                        '${c.showMiles(country) ? s.t('mi') : s.t('km')}',
+                      ),
                       if (trip.client.trim().isNotEmpty) trip.client,
                       if (vehicle != null) vehicle.name,
                     ].join('  ·  '),
@@ -89,7 +93,7 @@ class TripRow extends StatelessWidget {
             const SizedBox(width: 8),
             Text(
               quote.claimable
-                  ? '${quote.amount.toStringAsFixed(2)} ${quote.currency}'
+                  ? Money.amount(quote.amount, quote.currency, s.code)
                   : s.t('notClaimable'),
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: quote.claimable ? p.earned : p.inkSoft,
@@ -386,11 +390,17 @@ class _TripEditorSheetState extends State<TripEditorSheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  FactRow(label: s.t('claimable'), value: quote.claimable
-                      ? '${quote.amount.toStringAsFixed(2)} ${quote.currency}'
-                      : s.t(quote.reasonKey ?? 'notClaimable')),
+                  FactRow(
+                    label: s.t('claimable'),
+                    value: quote.claimable
+                        ? Money.amount(quote.amount, quote.currency, s.code)
+                        : s.t(quote.reasonKey ?? 'notClaimable'),
+                  ),
                   if (quote.period != null)
-                    FactRow(label: s.t('inForce'), value: quote.period!.label),
+                    FactRow(
+                      label: s.t('inForce'),
+                      value: s.range(quote.period!.from, quote.period!.to),
+                    ),
                 ],
               ),
             ),

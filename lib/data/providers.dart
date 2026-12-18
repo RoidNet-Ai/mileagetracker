@@ -214,6 +214,11 @@ class AppController extends ChangeNotifier {
         _ => countryByCode(countryCode).unit == RateUnit.mile,
       };
 
+  /// A distance in the unit it is shown in, as a number, so the screen can
+  /// print it with the reader's decimal separator.
+  double distanceIn(double km, String countryCode) =>
+      showMiles(countryCode) ? km / kmPerMile : km;
+
   String distanceText(double km, String countryCode) {
     if (showMiles(countryCode)) {
       return (km / kmPerMile).toStringAsFixed(1);

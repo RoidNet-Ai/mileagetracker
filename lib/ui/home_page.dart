@@ -108,7 +108,8 @@ class _HomePageState extends State<HomePage> {
             .map((e) => Money.amount(e.value, e.key, s.code))
             .join('  ');
     final unit = c.showMiles(vehicle.countryCode) ? s.t('mi') : s.t('km');
-    final yearDistance = c.distanceText(yearKm, vehicle.countryCode);
+    final yearDistance =
+        Money.number(c.distanceIn(yearKm, vehicle.countryCode), s.code);
 
     final today = DateTime.now();
     final todayTrips = c.trips.where((t) =>
@@ -187,7 +188,7 @@ class _HomePageState extends State<HomePage> {
                         value: c.showMiles(vehicle.countryCode)
                             ? todayKm / kmPerMile
                             : todayKm,
-                        format: (v) => s.d(v.toStringAsFixed(1)),
+                        format: (v) => Money.number(v, s.code),
                         label: '${s.t('totalDistance')} ($unit)',
                       ),
                     ),

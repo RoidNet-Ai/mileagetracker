@@ -130,6 +130,8 @@ void main() {
     await tester.tap(find.text('United States').first);
     await shot(tester, '04_rate_us_en');
     await tester.pageBack();
+    // Let the route transition finish before tapping the bar underneath it.
+    await tester.pump(const Duration(milliseconds: 400));
 
     await tester.tap(find.text('Reports').last);
     await shot(tester, '05_reports_en');
@@ -183,5 +185,34 @@ void main() {
 
     await tester.tap(find.text('الأسعار').last);
     await shot(tester, '08_rates_ar');
+
+    await tester.tap(find.text('التقارير').last);
+    await shot(tester, '10_reports_ar');
+  });
+
+  testWidgets('turkish and german screens', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2280);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+
+    controller.store.data = AppData(
+      trips: controller.trips,
+      vehicles: controller.vehicles,
+      categories: controller.categories,
+      settings: const AppSettings(language: 'tr', defaultVehicleId: 'v1'),
+    );
+    await tester.pumpWidget(MileageApp(controller: controller));
+    await tester.tap(find.text('Raporlar').last);
+    await shot(tester, '11_reports_tr');
+
+    controller.store.data = AppData(
+      trips: controller.trips,
+      vehicles: controller.vehicles,
+      categories: controller.categories,
+      settings: const AppSettings(language: 'de', defaultVehicleId: 'v1'),
+    );
+    await tester.pumpWidget(MileageApp(controller: controller));
+    await tester.tap(find.text('Berichte').last);
+    await shot(tester, '12_reports_de');
   });
 }

@@ -161,7 +161,10 @@ class _CountryCard extends StatelessWidget {
                           // "in force: 2026-07-01 to 2026-12-31" in that order
                           // instead of having the dates reordered by the
                           // paragraph direction.
-                          _CiteFact(label: s.t('inForce'), value: period!.label),
+                          _CiteFact(
+                            label: s.t('inForce'),
+                            value: s.range(period!.from, period.to),
+                          ),
                           const SizedBox(height: 3),
                           _CiteFact(
                             label: s.t('readOn'),
@@ -207,7 +210,10 @@ class CountryRatePage extends StatelessWidget {
                 Text(country.authority, style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 10),
                 if (period != null) ...[
-                  FactRow(label: s.t('inForce'), value: period.label),
+                  FactRow(
+                    label: s.t('inForce'),
+                    value: s.range(period.from, period.to),
+                  ),
                   if (period.noteKey != null)
                     Text(s.t(period.noteKey!), style: Theme.of(context).textTheme.bodySmall),
                 ] else
@@ -234,11 +240,11 @@ class CountryRatePage extends StatelessWidget {
                           for (final tier in entry.value)
                             Text(
                               tier.upTo == null
-                                  ? '${_rateText(tier.rate)} ${country.currency} '
+                                  ? '${Money.rate(tier.rate, country.currency)} '
                                       '${s.t('flat', {'unit': unit})}'
-                                  : '${_rateText(tier.rate)} ${country.currency} '
+                                  : '${Money.rate(tier.rate, country.currency)} '
                                       '${s.t('firstUpTo', {
-                                        'n': tier.upTo!.toStringAsFixed(0),
+                                        'n': s.d(tier.upTo!.toStringAsFixed(0)),
                                         'unit': unit,
                                       })}',
                               style: Theme.of(context).textTheme.bodyMedium,
@@ -264,7 +270,7 @@ class CountryRatePage extends StatelessWidget {
                     FactRow(
                       label: s.t(cap.key),
                       value:
-                          '${s.d(cap.amount.toStringAsFixed(0))} ${cap.currency}',
+                          Money.amount(cap.amount, cap.currency, s.code),
                     ),
                 ],
               ),
@@ -320,10 +326,6 @@ class CountryRatePage extends StatelessWidget {
       ),
     );
   }
-
-  static String _rateText(double rate) => rate < 1
-      ? (rate * 100).toStringAsFixed(rate * 100 % 1 == 0 ? 0 : 1)
-      : rate.toStringAsFixed(2);
 
   static List<String> _sourcesFor(CountryRates country) {
     final ids = <String>{

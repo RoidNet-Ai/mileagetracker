@@ -236,11 +236,4 @@ class EmptyState extends StatelessWidget {
   }
 }
 
-String purposeLabel(Strings s, String id) => s.t(switch (id) {
-      'personal' => 'purposePersonal',
-      'medical' => 'purposeMedical',
-      'moving' => 'purposeMoving',
-      'charity' => 'purposeCharity',
-      'commute' => 'purposeCommute',
-      _ => 'purposeBusiness',
-    });
+String purposeLabel(Strings s, String id) => s.purposeLabel(id);
