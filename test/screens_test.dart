@@ -142,8 +142,13 @@ void main() {
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.reset);
 
-    controller.data.settings.language == 'en';
-    await controller.saveSettings(controller.settings.copyWith(language: 'ar'));
+    // No file IO inside a widget test body: the fake clock never completes it.
+    controller.store.data = AppData(
+      trips: controller.trips,
+      vehicles: controller.vehicles,
+      categories: controller.categories,
+      settings: const AppSettings(language: 'ar', defaultVehicleId: 'v1'),
+    );
     await tester.pumpWidget(MileageApp(controller: controller));
     await shot(tester, '07_home_ar');
 
