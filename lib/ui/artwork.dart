@@ -185,7 +185,16 @@ class TierBar extends StatelessWidget {
       );
     }
     final capped = tiers.where((t) => t.upTo != null).toList();
-    return SizedBox(
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: Motion.of(context, const Duration(milliseconds: 520)),
+      curve: Curves.easeOutCubic,
+      builder: (context, drawn, child) => Transform.scale(
+        scaleX: drawn,
+        alignment: AlignmentDirectional.centerStart,
+        child: child,
+      ),
+      child: SizedBox(
       height: 46,
       child: Row(
         children: [
@@ -209,6 +218,7 @@ class TierBar extends StatelessWidget {
               ),
             ),
         ],
+      ),
       ),
     );
   }
@@ -239,11 +249,26 @@ class WeekBars extends StatelessWidget {
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 3),
-                child: Container(
-                  height: peak == 0 ? 4 : 6 + (values[i] / peak) * 54,
-                  decoration: BoxDecoration(
-                    color: i == today ? p.route : p.routeSoft,
-                    borderRadius: BorderRadius.circular(5),
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween<double>(
+                      begin: 0,
+                      end: peak == 0 ? 4 : 6 + (values[i] / peak) * 54,
+                    ),
+                    // Staggered left to right, so the week fills in as a shape.
+                    duration: Motion.of(
+                      context,
+                      Duration(milliseconds: 420 + i * 45),
+                    ),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, height, _) => Container(
+                      height: height,
+                      decoration: BoxDecoration(
+                        color: i == today ? p.route : p.routeSoft,
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                    ),
                   ),
                 ),
               ),

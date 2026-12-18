@@ -5,6 +5,7 @@ import '../core/theme/app_theme.dart';
 import '../data/models.dart';
 import '../data/providers.dart';
 import '../rates/rate_data.dart';
+import 'motion.dart';
 import 'widgets.dart';
 
 /// One line of the log: when, how far, for whom, and what it is worth.
@@ -186,7 +187,7 @@ class _TripsPageState extends State<TripsPage> {
               : ListView(
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
                   children: [
-                    for (final entry in byDay.entries) ...[
+                    for (final (dayIndex, entry) in byDay.entries.indexed) ...[
                       Padding(
                         padding: const EdgeInsets.only(top: 14, bottom: 6),
                         child: Text(
@@ -197,7 +198,9 @@ class _TripsPageState extends State<TripsPage> {
                               ),
                         ),
                       ),
-                      SectionCard(
+                      EnterOnce(
+                        delay: Duration(milliseconds: 45 * dayIndex),
+                        child: SectionCard(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                         child: Column(
                           children: [
@@ -217,6 +220,7 @@ class _TripsPageState extends State<TripsPage> {
                               if (t != entry.value.last) const Divider(height: 12),
                             ],
                           ],
+                        ),
                         ),
                       ),
                     ],

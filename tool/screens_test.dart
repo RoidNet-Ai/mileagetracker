@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mileagetracker/app.dart';
 import 'package:mileagetracker/data/models.dart';
@@ -135,6 +136,34 @@ void main() {
 
     await tester.tap(find.text('Settings').last);
     await shot(tester, '06_settings_en');
+  });
+
+  testWidgets('home with a running trip', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2280);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+
+    final running = Trip(
+      id: 'live',
+      vehicleId: 'v1',
+      purpose: Purpose.business,
+      categoryId: 'delivery',
+      countryCode: 'US',
+      startAt: DateTime.now().subtract(const Duration(minutes: 37, seconds: 12)),
+      running: true,
+    );
+    controller.store.data = AppData(
+      trips: [...controller.trips, running],
+      vehicles: controller.vehicles,
+      categories: controller.categories,
+      settings: const AppSettings(language: 'en', defaultVehicleId: 'v1'),
+    );
+    await tester.pumpWidget(MileageApp(controller: controller));
+    await shot(tester, '09_home_running_en');
+
+    // Disposing the tree stops the running clock's timer, so the test ends
+    // with nothing pending.
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('arabic screens', (tester) async {

@@ -142,10 +142,24 @@ class _HomePageState extends State<HomePage> {
           running: running != null,
         ),
         const SizedBox(height: 20),
-        if (running != null)
-          _runningCard(context, c, s, running)
-        else
-          _startButton(context, c, s, vehicle),
+        AnimatedSwitcher(
+          duration: Motion.of(context, Motion.quick),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, 0.04),
+                end: Offset.zero,
+              ).animate(animation),
+              child: child,
+            ),
+          ),
+          child: running != null
+              ? _runningCard(context, c, s, running)
+              : _startButton(context, c, s, vehicle),
+        ),
         const SizedBox(height: 18),
         SectionCard(
           title: s.t('todayTotal'),
@@ -156,23 +170,38 @@ class _HomePageState extends State<HomePage> {
                   Expanded(
                     child: EarnedSettle(
                       trigger: todayTrips.length,
-                      child: Figure(
-                        value: c.distanceText(todayKm, vehicle.countryCode),
+                      child: AnimatedFigure(
+                        value: c.showMiles(vehicle.countryCode)
+                            ? todayKm / kmPerMile
+                            : todayKm,
+                        format: (v) => s.d(v.toStringAsFixed(1)),
                         label: '${s.t('totalDistance')} ($unit)',
                       ),
                     ),
                   ),
                   Expanded(
-                    child: Figure(
-                      value: todayTotals.isEmpty
-                          ? '-'
-                          : todayTotals.entries
-                              .map((e) => Money.amount(e.value, e.key, s.code))
-                              .join('  '),
-                      label: s.t('claimable'),
-                      color: p.earned,
-                      size: 22,
-                    ),
+                    child: todayTotals.length == 1
+                        ? AnimatedFigure(
+                            value: todayTotals.values.first,
+                            format: (v) => Money.amount(
+                              v,
+                              todayTotals.keys.first,
+                              s.code,
+                            ),
+                            label: s.t('claimable'),
+                            color: p.earned,
+                            size: 22,
+                          )
+                        : Figure(
+                            value: todayTotals.isEmpty
+                                ? '-'
+                                : todayTotals.entries
+                                    .map((e) => Money.amount(e.value, e.key, s.code))
+                                    .join('  '),
+                            label: s.t('claimable'),
+                            color: p.earned,
+                            size: 22,
+                          ),
                   ),
                 ],
               ),
@@ -221,7 +250,8 @@ class _HomePageState extends State<HomePage> {
     final p = AppPalette.of(context);
     return Column(
       children: [
-        SizedBox(
+        Pressable(
+          child: SizedBox(
           width: double.infinity,
           child: FilledButton.icon(
           onPressed: () => _start(c),
@@ -235,6 +265,7 @@ class _HomePageState extends State<HomePage> {
               fontSize: 19,
               fontWeight: FontWeight.w700,
             ),
+          ),
           ),
           ),
         ),
@@ -259,10 +290,6 @@ class _HomePageState extends State<HomePage> {
 
   Widget _runningCard(BuildContext context, AppController c, Strings s, Trip trip) {
     final p = AppPalette.of(context);
-    final d = trip.duration;
-    final hh = d.inHours.toString().padLeft(2, '0');
-    final mm = (d.inMinutes % 60).toString().padLeft(2, '0');
-    final ss = (d.inSeconds % 60).toString().padLeft(2, '0');
     return SectionCard(
       color: p.amberSoft,
       child: Column(
@@ -276,8 +303,14 @@ class _HomePageState extends State<HomePage> {
             ],
           ),
           const SizedBox(height: 12),
-          Text(
-            s.d('$hh:$mm:$ss'),
+          RunningClock(
+            start: trip.startAt,
+            format: (elapsed) {
+              final hh = elapsed.inHours.toString().padLeft(2, '0');
+              final mm = (elapsed.inMinutes % 60).toString().padLeft(2, '0');
+              final ss = (elapsed.inSeconds % 60).toString().padLeft(2, '0');
+              return s.d('$hh:$mm:$ss');
+            },
             style: TextStyle(
               fontFamily: AppType.displayFamily(s.code == 'ar'),
               fontSize: 46,
@@ -292,7 +325,8 @@ class _HomePageState extends State<HomePage> {
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 14),
-          SizedBox(
+          Pressable(
+            child: SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
             onPressed: () => _stop(c, trip),
@@ -307,6 +341,7 @@ class _HomePageState extends State<HomePage> {
                 fontWeight: FontWeight.w700,
               ),
             ),
+          ),
           ),
           ),
         ],
@@ -331,8 +366,11 @@ class _HomePageState extends State<HomePage> {
       title: s.t('tripsTitle'),
       child: Column(
         children: [
-          for (final t in shown) ...[
-            TripRow(trip: t, onTap: () => openTripEditor(context, t)),
+          for (final (i, t) in shown.indexed) ...[
+            EnterOnce(
+              delay: Duration(milliseconds: 40 * i),
+              child: TripRow(trip: t, onTap: () => openTripEditor(context, t)),
+            ),
             if (t != shown.last) const Divider(height: 18),
           ],
         ],

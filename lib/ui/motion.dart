@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/app_theme.dart';
@@ -214,6 +216,186 @@ class FadeThroughTransition extends PageTransitionsBuilder {
           end: Offset.zero,
         ).animate(curved),
         child: child,
+      ),
+    );
+  }
+}
+
+
+/// A figure that counts to its new value, with its label underneath. The
+/// distance and the money on the home screen are the two numbers a driver
+/// checks, so both move to their new value instead of jumping to it.
+class AnimatedFigure extends StatelessWidget {
+  const AnimatedFigure({
+    super.key,
+    required this.value,
+    required this.format,
+    required this.label,
+    this.color,
+    this.size = 26,
+  });
+
+  final double value;
+  final String Function(double) format;
+  final String label;
+  final Color? color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AnimatedNumber(
+          value: value,
+          format: format,
+          style: figureStyle(context, size: size, color: color ?? p.ink),
+        ),
+        const SizedBox(height: 4),
+        Text(label, style: Theme.of(context).textTheme.bodySmall),
+      ],
+    );
+  }
+}
+
+/// The clock on a running trip, counting in seconds. This is information, not
+/// decoration: it keeps counting for anyone who has asked their phone to
+/// reduce motion, and it stops the moment the app is backgrounded.
+class RunningClock extends StatefulWidget {
+  const RunningClock({
+    super.key,
+    required this.start,
+    required this.format,
+    this.style,
+  });
+
+  final DateTime start;
+  final String Function(Duration) format;
+  final TextStyle? style;
+
+  @override
+  State<RunningClock> createState() => _RunningClockState();
+}
+
+class _RunningClockState extends State<RunningClock> {
+  Timer? _timer;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(RunningClock old) {
+    super.didUpdateWidget(old);
+    _sync();
+  }
+
+  void _sync() {
+    final live = TickerMode.valuesOf(context).enabled;
+    if (live && _timer == null) {
+      _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() {});
+      });
+    } else if (!live && _timer != null) {
+      _timer!.cancel();
+      _timer = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final elapsed = DateTime.now().difference(widget.start);
+    return Text(widget.format(elapsed), style: widget.style);
+  }
+}
+
+/// The control answers the finger: it dips a little while it is held and comes
+/// straight back. Nothing moves on its own.
+class Pressable extends StatefulWidget {
+  const Pressable({super.key, required this.child, this.depth = 0.97});
+
+  final Widget child;
+  final double depth;
+
+  @override
+  State<Pressable> createState() => _PressableState();
+}
+
+class _PressableState extends State<Pressable> {
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    if (Motion.reduced(context)) return widget.child;
+    return Listener(
+      onPointerDown: (_) => setState(() => _down = true),
+      onPointerUp: (_) => setState(() => _down = false),
+      onPointerCancel: (_) => setState(() => _down = false),
+      child: AnimatedScale(
+        scale: _down ? widget.depth : 1,
+        duration: Motion.quick,
+        curve: Curves.easeOutCubic,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// A row or a card arriving: it fades in and rises a few pixels, once, when it
+/// first appears. The delay is the stagger, so a list assembles rather than
+/// appearing whole.
+class EnterOnce extends StatefulWidget {
+  const EnterOnce({
+    super.key,
+    required this.child,
+    this.delay = Duration.zero,
+  });
+
+  final Widget child;
+  final Duration delay;
+
+  @override
+  State<EnterOnce> createState() => _EnterOnceState();
+}
+
+class _EnterOnceState extends State<EnterOnce> {
+  bool _shown = false;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(widget.delay, () {
+      if (mounted) setState(() => _shown = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (Motion.reduced(context)) return widget.child;
+    return AnimatedSlide(
+      offset: _shown ? Offset.zero : const Offset(0, 0.05),
+      duration: Motion.quick,
+      curve: Curves.easeOutCubic,
+      child: AnimatedOpacity(
+        opacity: _shown ? 1 : 0,
+        duration: Motion.quick,
+        child: widget.child,
       ),
     );
   }
