@@ -1,0 +1,436 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../core/l10n/strings.dart';
+import '../core/theme/app_theme.dart';
+import '../data/models.dart';
+import '../data/providers.dart';
+import '../rates/rate_data.dart';
+import 'widgets.dart';
+
+/// One line of the log: when, how far, for whom, and what it is worth.
+class TripRow extends StatelessWidget {
+  const TripRow({
+    super.key,
+    required this.trip,
+    this.onTap,
+    this.selected,
+    this.onSelect,
+  });
+
+  final Trip trip;
+  final VoidCallback? onTap;
+  final bool? selected;
+  final VoidCallback? onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppScope.of(context);
+    final s = Strings.of(context);
+    final p = AppPalette.of(context);
+    final quote = c.quoteFor(trip);
+    final vehicle = c.vehicles.where((v) => v.id == trip.vehicleId).firstOrNull;
+    final country = trip.countryCode;
+    final time =
+        '${trip.startAt.hour.toString().padLeft(2, '0')}:${trip.startAt.minute.toString().padLeft(2, '0')}';
+
+    return InkWell(
+      onTap: onSelect ?? onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+        child: Row(
+          children: [
+            if (selected != null)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 10),
+                child: Icon(
+                  selected! ? Icons.check_circle : Icons.circle_outlined,
+                  size: 20,
+                  color: selected! ? p.route : p.inkSoft,
+                ),
+              ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(s.d(time), style: Theme.of(context).textTheme.titleMedium),
+                      const SizedBox(width: 8),
+                      Pill(
+                        text: purposeLabel(s, trip.purpose.name),
+                        tone: trip.purpose == Purpose.personal
+                            ? PillTone.neutral
+                            : PillTone.route,
+                      ),
+                      if (trip.photoPath != null) ...[
+                        const SizedBox(width: 6),
+                        Icon(Icons.photo_camera_outlined, size: 15, color: p.inkSoft),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    [
+                      '${c.distanceText(trip.effectiveKm, country)} '
+                          '${c.showMiles(country) ? s.t('mi') : s.t('km')}',
+                      if (trip.client.trim().isNotEmpty) trip.client,
+                      if (vehicle != null) vehicle.name,
+                    ].join('  ·  '),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              quote.claimable
+                  ? '${quote.amount.toStringAsFixed(2)} ${quote.currency}'
+                  : s.t('notClaimable'),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: quote.claimable ? p.earned : p.inkSoft,
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+String _dayKey(DateTime d) => '${d.year}-${d.month}-${d.day}';
+
+String _dayLabel(Strings s, DateTime d) {
+  final now = DateTime.now();
+  if (_dayKey(d) == _dayKey(now)) return s.t('today');
+  if (_dayKey(d) == _dayKey(now.subtract(const Duration(days: 1)))) {
+    return s.t('yesterday');
+  }
+  return s.d('${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}');
+}
+
+class TripsPage extends StatefulWidget {
+  const TripsPage({super.key});
+
+  @override
+  State<TripsPage> createState() => _TripsPageState();
+}
+
+class _TripsPageState extends State<TripsPage> {
+  bool _selecting = false;
+  final _selected = <String>{};
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppScope.of(context);
+    final s = Strings.of(context);
+    final trips = c.trips.where((t) => !t.running).toList()
+      ..sort((a, b) => b.startAt.compareTo(a.startAt));
+
+    final byDay = <String, List<Trip>>{};
+    for (final t in trips) {
+      byDay.putIfAbsent(_dayKey(t.startAt), () => []).add(t);
+    }
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+          child: PageHeader(
+            kicker: s.t('tabTrips'),
+            title: s.t('tripsTitle'),
+            trailing: trips.length < 2
+                ? null
+                : TextButton(
+                    onPressed: () => setState(() {
+                      _selecting = !_selecting;
+                      _selected.clear();
+                    }),
+                    child: Text(_selecting ? s.t('cancel') : s.t('merge')),
+                  ),
+          ),
+        ),
+        if (_selecting)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(s.t('mergeHint'),
+                      style: Theme.of(context).textTheme.bodySmall),
+                ),
+                FilledButton(
+                  onPressed: _selected.length < 2
+                      ? null
+                      : () async {
+                          await c.mergeTrips(_selected.toList());
+                          if (!context.mounted) return;
+                          setState(() {
+                            _selecting = false;
+                            _selected.clear();
+                          });
+                        },
+                  child: Text(s.t('mergeConfirm', {'n': '${_selected.length}'})),
+                ),
+              ],
+            ),
+          ),
+        Expanded(
+          child: trips.isEmpty
+              ? EmptyState(
+                  icon: Icons.route_outlined,
+                  title: s.t('emptyTrips'),
+                  body: s.t('emptyTripsBody'),
+                )
+              : ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+                  children: [
+                    for (final entry in byDay.entries) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(top: 14, bottom: 6),
+                        child: Text(
+                          _dayLabel(s, entry.value.first.startAt),
+                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                                color: AppPalette.of(context).inkSoft,
+                                letterSpacing: 0.8,
+                              ),
+                        ),
+                      ),
+                      SectionCard(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                        child: Column(
+                          children: [
+                            for (final t in entry.value) ...[
+                              TripRow(
+                                trip: t,
+                                selected: _selecting ? _selected.contains(t.id) : null,
+                                onSelect: _selecting
+                                    ? () => setState(() {
+                                          if (!_selected.add(t.id)) {
+                                            _selected.remove(t.id);
+                                          }
+                                        })
+                                    : null,
+                                onTap: () => openTripEditor(context, t),
+                              ),
+                              if (t != entry.value.last) const Divider(height: 12),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Edit one trip, including its purpose, its distance and its photo, or delete
+/// it. Everything the report later reads is editable here.
+Future<void> openTripEditor(BuildContext context, Trip trip) async {
+  final c = AppScope.of(context);
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => TripEditorSheet(trip: trip, controller: c),
+  );
+}
+
+class TripEditorSheet extends StatefulWidget {
+  const TripEditorSheet({super.key, required this.trip, required this.controller});
+  final Trip trip;
+  final AppController controller;
+
+  @override
+  State<TripEditorSheet> createState() => _TripEditorSheetState();
+}
+
+class _TripEditorSheetState extends State<TripEditorSheet> {
+  late final TextEditingController _km =
+      TextEditingController(text: widget.trip.distanceKm.toStringAsFixed(1));
+  late final TextEditingController _client =
+      TextEditingController(text: widget.trip.client);
+  late final TextEditingController _note = TextEditingController(text: widget.trip.note);
+  late Purpose _purpose = widget.trip.purpose;
+  late String _category = widget.trip.categoryId;
+
+  @override
+  void dispose() {
+    _km.dispose();
+    _client.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Strings.of(context);
+    final p = AppPalette.of(context);
+    final quote = widget.controller.quoteFor(widget.trip);
+    final country = countryByCode(widget.trip.countryCode);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: p.paper,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(s.t('edit'), style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 4),
+            Text(
+              '${s.t(country.nameKey)} · ${s.d(_dayLabel(s, widget.trip.startAt))}',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _km,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(
+                labelText: s.t('distance'),
+                suffixText:
+                    widget.controller.showMiles(country.code) ? s.t('mi') : s.t('km'),
+              ),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<Purpose>(
+              initialValue: _purpose,
+              decoration: InputDecoration(labelText: s.t('purpose')),
+              items: [
+                for (final purpose in Purpose.values)
+                  DropdownMenuItem(
+                    value: purpose,
+                    child: Text(purposeLabel(s, purpose.name)),
+                  ),
+              ],
+              onChanged: (v) => setState(() => _purpose = v ?? _purpose),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue: _category,
+              decoration: InputDecoration(labelText: s.t('category')),
+              items: [
+                for (final cat in widget.controller.categories)
+                  DropdownMenuItem(
+                    value: cat.id,
+                    child: Text(s.t(cat.nameKey ?? 'catOtherBusiness')),
+                  ),
+              ],
+              onChanged: (v) => setState(() => _category = v ?? _category),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _client,
+              decoration: InputDecoration(labelText: s.t('client')),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _note,
+              maxLines: 2,
+              decoration: const InputDecoration(labelText: 'Note'),
+            ),
+            const SizedBox(height: 14),
+            SectionCard(
+              color: p.cardDeep,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  FactRow(label: s.t('claimable'), value: quote.claimable
+                      ? '${quote.amount.toStringAsFixed(2)} ${quote.currency}'
+                      : s.t(quote.reasonKey ?? 'notClaimable')),
+                  if (quote.period != null)
+                    FactRow(label: s.t('inForce'), value: quote.period!.label),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () async {
+                      await widget.controller.deleteTrip(widget.trip.id);
+                      if (context.mounted) Navigator.of(context).pop();
+                    },
+                    icon: const Icon(Icons.delete_outline),
+                    label: Text(s.t('delete')),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () async {
+                      final km = double.tryParse(_km.text.replaceAll(',', '.')) ??
+                          widget.trip.distanceKm;
+                      await widget.controller.updateTrip(widget.trip.copyWith(
+                        distanceKm: km,
+                        startOdometer: null,
+                        endOdometer: null,
+                        purpose: _purpose,
+                        categoryId: _category,
+                        client: _client.text.trim(),
+                        note: _note.text.trim(),
+                      ));
+                      if (context.mounted) Navigator.of(context).pop();
+                    },
+                    child: Text(s.t('save')),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Pick the vehicle a new trip starts on.
+Future<void> openVehiclePicker(BuildContext context) async {
+  final c = AppScope.of(context);
+  final s = Strings.of(context);
+  await showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: Colors.transparent,
+    builder: (sheetContext) {
+      final p = AppPalette.of(sheetContext);
+      return Container(
+        decoration: BoxDecoration(
+          color: p.paper,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(s.t('vehicle'), style: Theme.of(sheetContext).textTheme.titleLarge),
+            const SizedBox(height: 10),
+            for (final v in c.vehicles)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.directions_car_outlined),
+                title: Text(v.name),
+                subtitle: Text(s.t(countryByCode(v.countryCode).nameKey)),
+                trailing: c.currentVehicle?.id == v.id
+                    ? Icon(Icons.check, color: p.route)
+                    : null,
+                onTap: () async {
+                  await c.saveSettings(c.settings.copyWith(defaultVehicleId: v.id));
+                  if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+                },
+              ),
+          ],
+        ),
+      );
+    },
+  );
+}

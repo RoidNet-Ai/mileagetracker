@@ -1,0 +1,431 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+import '../core/l10n/strings.dart';
+import '../core/theme/app_theme.dart';
+import '../data/models.dart';
+import '../data/providers.dart';
+import '../rates/rate_data.dart';
+import 'trips_page.dart';
+import 'widgets.dart';
+
+/// The one screen that has to be fast: start the clock with one tap, stop it
+/// with one tap, and fill in the odometer either time.
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  final _odometer = TextEditingController();
+  Timer? _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    _odometer.dispose();
+    super.dispose();
+  }
+
+  Future<void> _start(AppController c) async {
+    final odo = double.tryParse(_odometer.text.replaceAll(',', '.'));
+    await c.startTrip(odometer: odo);
+    _odometer.clear();
+    if (!mounted) return;
+    setState(() {});
+  }
+
+  Future<void> _stop(AppController c, Trip trip) async {
+    final saved = await showModalBottomSheet<Trip>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => SaveTripSheet(trip: trip),
+    );
+    if (saved != null && mounted) {
+      setState(() {});
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(Strings.of(context).t('photoSaved'))),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppScope.of(context);
+    final s = Strings.of(context);
+    final p = AppPalette.of(context);
+    final running = c.runningTrip;
+    final vehicle = c.currentVehicle;
+    final today = DateTime.now();
+    final todayTrips = c.trips.where((t) =>
+        !t.running &&
+        t.startAt.year == today.year &&
+        t.startAt.month == today.month &&
+        t.startAt.day == today.day);
+    final todayKm = c.distanceKmOf(todayTrips);
+    final todayTotals = c.totalsByCurrency(todayTrips);
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+      children: [
+        PageHeader(kicker: s.t('tabDrive'), title: s.t('tripsTitle')),
+        const SizedBox(height: 18),
+        if (vehicle == null)
+          SectionCard(
+            child: EmptyState(
+              icon: Icons.directions_car_outlined,
+              title: s.t('newVehicle'),
+              body: s.t('noVehicleBody'),
+            ),
+          )
+        else ...[
+          _vehicleStrip(context, c, s, vehicle),
+          const SizedBox(height: 14),
+          if (running != null)
+            _runningCard(context, c, s, running)
+          else
+            _idleCard(context, c, s, vehicle),
+          const SizedBox(height: 14),
+          SectionCard(
+            title: s.t('todayTotal'),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Figure(
+                    value: c.distanceText(todayKm, vehicle.countryCode),
+                    label: c.showMiles(vehicle.countryCode)
+                        ? '${s.t('totalDistance')} (${s.t('mi')})'
+                        : '${s.t('totalDistance')} (${s.t('km')})',
+                  ),
+                ),
+                Expanded(
+                  child: Figure(
+                    value: todayTotals.isEmpty
+                        ? '-'
+                        : todayTotals.entries
+                            .map((e) => '${e.value.toStringAsFixed(2)} ${e.key}')
+                            .join('  '),
+                    label: s.t('claimable'),
+                    color: p.earned,
+                    size: 22,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          _recent(context, c, s),
+        ],
+      ],
+    );
+  }
+
+  Widget _vehicleStrip(BuildContext context, AppController c, Strings s, Vehicle v) {
+    final p = AppPalette.of(context);
+    final country = countryByCode(v.countryCode);
+    return Row(
+      children: [
+        Pill(text: v.name, tone: PillTone.route),
+        const SizedBox(width: 8),
+        Pill(text: s.t(country.nameKey), tone: PillTone.neutral),
+        const Spacer(),
+        IconButton(
+          tooltip: s.t('vehicle'),
+          onPressed: () => openVehiclePicker(context),
+          icon: Icon(Icons.swap_horiz, color: p.inkSoft),
+        ),
+      ],
+    );
+  }
+
+  Widget _idleCard(BuildContext context, AppController c, Strings s, Vehicle v) {
+    final p = AppPalette.of(context);
+    return SectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(s.t('tapToStart'), style: Theme.of(context).textTheme.bodyMedium),
+          const SizedBox(height: 14),
+          TextField(
+            controller: _odometer,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: s.t('odometerStart'),
+              suffixText: c.showMiles(v.countryCode) ? s.t('mi') : s.t('km'),
+            ),
+          ),
+          const SizedBox(height: 14),
+          FilledButton.icon(
+            onPressed: () => _start(c),
+            icon: const Icon(Icons.play_arrow_rounded),
+            label: Text(s.t('startTrip')),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(64),
+              backgroundColor: p.route,
+              textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _runningCard(BuildContext context, AppController c, Strings s, Trip trip) {
+    final p = AppPalette.of(context);
+    final d = trip.duration;
+    final hh = d.inHours.toString().padLeft(2, '0');
+    final mm = (d.inMinutes % 60).toString().padLeft(2, '0');
+    final ss = (d.inSeconds % 60).toString().padLeft(2, '0');
+    return SectionCard(
+      color: p.amberSoft,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Pill(text: s.t('runningNow'), tone: PillTone.amber),
+              const Spacer(),
+              Text(s.t('startTrip'), style: Theme.of(context).textTheme.bodySmall),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            s.d('$hh:$mm:$ss'),
+            style: TextStyle(
+              fontFamily: AppType.display,
+              fontFamilyFallback: AppType.fallbackFor(false),
+              fontSize: 46,
+              fontWeight: FontWeight.w700,
+              color: p.ink,
+              height: 1.05,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '${s.t('odometerStart')}: ${trip.startOdometer?.toStringAsFixed(0) ?? '-'}',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 14),
+          FilledButton.icon(
+            onPressed: () => _stop(c, trip),
+            icon: const Icon(Icons.stop_rounded),
+            label: Text(s.t('stopTrip')),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(64),
+              backgroundColor: p.ink,
+              textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _recent(BuildContext context, AppController c, Strings s) {
+    final recent = c.trips.where((t) => !t.running).toList()
+      ..sort((a, b) => b.startAt.compareTo(a.startAt));
+    if (recent.isEmpty) {
+      return SectionCard(
+        child: EmptyState(
+          icon: Icons.route_outlined,
+          title: s.t('emptyTrips'),
+          body: s.t('emptyTripsBody'),
+        ),
+      );
+    }
+    return SectionCard(
+      title: s.t('tripsTitle'),
+      child: Column(
+        children: [
+          for (final t in recent.take(4)) ...[
+            TripRow(trip: t, onTap: () => openTripEditor(context, t)),
+            if (t != recent.take(4).last) const Divider(height: 18),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The sheet that finishes a trip: the end odometer, the purpose, the client,
+/// and a photo of the odometer if the driver wants one on file.
+class SaveTripSheet extends StatefulWidget {
+  const SaveTripSheet({super.key, required this.trip});
+  final Trip trip;
+
+  @override
+  State<SaveTripSheet> createState() => _SaveTripSheetState();
+}
+
+class _SaveTripSheetState extends State<SaveTripSheet> {
+  final _odometer = TextEditingController();
+  final _distance = TextEditingController();
+  final _client = TextEditingController();
+  Purpose _purpose = Purpose.business;
+  String _category = 'otherbusiness';
+  String? _photoPath;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _odometer.dispose();
+    _distance.dispose();
+    _client.dispose();
+    super.dispose();
+  }
+
+  Future<void> _photo() async {
+    final picker = ImagePicker();
+    final shot = await picker.pickImage(source: ImageSource.camera, imageQuality: 80);
+    if (shot == null) return;
+    final dir = await getApplicationDocumentsDirectory();
+    final folder = Directory(p.join(dir.path, 'odometer'));
+    await folder.create(recursive: true);
+    final target = p.join(folder.path, '${widget.trip.id}.jpg');
+    await File(shot.path).copy(target);
+    setState(() => _photoPath = target);
+  }
+
+  Future<void> _save(AppController c) async {
+    setState(() => _busy = true);
+    final endOdo = double.tryParse(_odometer.text.replaceAll(',', '.'));
+    final typed = double.tryParse(_distance.text.replaceAll(',', '.'));
+    final trip = widget.trip.copyWith(
+      endAt: DateTime.now(),
+      endOdometer: endOdo,
+      distanceKm: typed,
+      purpose: _purpose,
+      categoryId: _category,
+      client: _client.text.trim(),
+      photoPath: _photoPath,
+      running: false,
+    );
+    await c.updateTrip(trip);
+    if (mounted) Navigator.of(context).pop(trip);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppScope.of(context);
+    final s = Strings.of(context);
+    final p = AppPalette.of(context);
+    final vehicle = c.vehicles.firstWhere(
+      (v) => v.id == widget.trip.vehicleId,
+      orElse: () => c.vehicles.first,
+    );
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Container(
+        decoration: BoxDecoration(
+          color: p.paper,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(s.t('stopTrip'), style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _odometer,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      decoration: InputDecoration(
+                        labelText: s.t('odometerEnd'),
+                        suffixText: c.showMiles(vehicle.countryCode) ? s.t('mi') : s.t('km'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextField(
+                      controller: _distance,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      decoration: InputDecoration(labelText: s.t('distance')),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<Purpose>(
+                initialValue: _purpose,
+                decoration: InputDecoration(labelText: s.t('purpose')),
+                items: [
+                  for (final purpose in Purpose.values)
+                    DropdownMenuItem(
+                      value: purpose,
+                      child: Text(purposeLabel(s, purpose.name)),
+                    ),
+                ],
+                onChanged: (v) => setState(() => _purpose = v ?? Purpose.business),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: _category,
+                decoration: InputDecoration(labelText: s.t('category')),
+                items: [
+                  for (final cat in c.categories)
+                    DropdownMenuItem(
+                      value: cat.id,
+                      child: Text(s.t(cat.nameKey ?? 'catOtherBusiness')),
+                    ),
+                ],
+                onChanged: (v) => setState(() => _category = v ?? 'otherbusiness'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _client,
+                decoration: InputDecoration(
+                  labelText: s.t('client'),
+                  hintText: s.t('clientHint'),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _busy ? null : _photo,
+                    icon: const Icon(Icons.photo_camera_outlined),
+                    label: Text(
+                      _photoPath == null ? s.t('takePhoto') : s.t('photoSaved'),
+                    ),
+                  ),
+                  const Spacer(),
+                  if (_photoPath != null)
+                    Icon(Icons.check_circle, color: p.earned, size: 20),
+                ],
+              ),
+              const SizedBox(height: 18),
+              FilledButton(
+                onPressed: _busy ? null : () => _save(c),
+                child: Text(s.t('save')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

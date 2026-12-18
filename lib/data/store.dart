@@ -1,0 +1,147 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+
+import 'models.dart';
+
+class AppSettings {
+  const AppSettings({
+    this.language = 'system',
+    this.defaultCountry = 'US',
+    this.unitMode = 'auto',
+    this.defaultVehicleId,
+  });
+
+  /// 'system', 'en', 'ar', 'tr' or 'de'.
+  final String language;
+  final String defaultCountry;
+
+  /// 'auto' follows the country's own unit (miles in the US and the UK),
+  /// 'km' and 'mi' override it.
+  final String unitMode;
+  final String? defaultVehicleId;
+
+  AppSettings copyWith({
+    String? language,
+    String? defaultCountry,
+    String? unitMode,
+    String? defaultVehicleId,
+  }) =>
+      AppSettings(
+        language: language ?? this.language,
+        defaultCountry: defaultCountry ?? this.defaultCountry,
+        unitMode: unitMode ?? this.unitMode,
+        defaultVehicleId: defaultVehicleId ?? this.defaultVehicleId,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'language': language,
+        'defaultCountry': defaultCountry,
+        'unitMode': unitMode,
+        'defaultVehicleId': defaultVehicleId,
+      };
+
+  factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
+        language: (j['language'] as String?) ?? 'system',
+        defaultCountry: (j['defaultCountry'] as String?) ?? 'US',
+        unitMode: (j['unitMode'] as String?) ?? 'auto',
+        defaultVehicleId: j['defaultVehicleId'] as String?,
+      );
+}
+
+class AppData {
+  AppData({
+    required this.trips,
+    required this.vehicles,
+    required this.categories,
+    required this.settings,
+  });
+
+  final List<Trip> trips;
+  final List<Vehicle> vehicles;
+  final List<Category> categories;
+  final AppSettings settings;
+
+  static AppData empty() => AppData(
+        trips: [],
+        vehicles: const [],
+        categories: Category.defaults,
+        settings: const AppSettings(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'schemaVersion': 1,
+        'trips': trips.map((t) => t.toJson()).toList(),
+        'vehicles': vehicles.map((v) => v.toJson()).toList(),
+        'categories': categories.map((c) => c.toJson()).toList(),
+        'settings': settings.toJson(),
+      };
+
+  factory AppData.fromJson(Map<String, dynamic> j) => AppData(
+        trips: ((j['trips'] as List?) ?? const [])
+            .map((e) => Trip.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        vehicles: ((j['vehicles'] as List?) ?? const [])
+            .map((e) => Vehicle.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        categories: ((j['categories'] as List?) ?? const [])
+            .map((e) => Category.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        settings: AppSettings.fromJson(
+          (j['settings'] as Map<String, dynamic>?) ?? const {},
+        ),
+      );
+}
+
+/// The whole log is one JSON document on the phone, written atomically: a new
+/// file is written beside the old one and renamed over it, and the previous
+/// version is kept as a `.bak`. A trip log is the record someone may need to
+/// show a tax office a year later, so a half-written file is not acceptable.
+class AppStore {
+  AppStore._(this.dir, this.data);
+
+  final Directory dir;
+  AppData data;
+
+  File get file => File(p.join(dir.path, 'mileage_log.json'));
+  File get backup => File(p.join(dir.path, 'mileage_log.bak.json'));
+
+  static Future<AppStore> open(Directory dir) async {
+    await dir.create(recursive: true);
+    final store = AppStore._(dir, AppData.empty());
+    final f = store.file;
+    if (await f.exists()) {
+      try {
+        store.data = AppData.fromJson(
+          jsonDecode(await f.readAsString()) as Map<String, dynamic>,
+        );
+      } catch (_) {
+        // A damaged main file falls back to the previous good copy rather
+        // than to an empty log, because an empty log looks like data loss.
+        final b = store.backup;
+        if (await b.exists()) {
+          store.data = AppData.fromJson(
+            jsonDecode(await b.readAsString()) as Map<String, dynamic>,
+          );
+        }
+      }
+    }
+    return store;
+  }
+
+  Future<void> save() async {
+    final text = const JsonEncoder.withIndent(' ').convert(data.toJson());
+    final tmp = File('${file.path}.tmp');
+    await tmp.writeAsString(text, flush: true);
+    if (await file.exists()) {
+      await file.copy(backup.path);
+    }
+    await tmp.rename(file.path);
+  }
+
+  Future<void> replace(AppData next) async {
+    data = next;
+    await save();
+  }
+}

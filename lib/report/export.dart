@@ -1,0 +1,284 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:intl/intl.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+
+import '../data/models.dart';
+import '../data/providers.dart';
+import '../rates/rate_data.dart';
+
+/// A report is a plain file on the phone: nothing is uploaded, nothing needs an
+/// account, and the numbers on it are the numbers the app computed.
+class ReportBuilder {
+  ReportBuilder(this.controller);
+  final AppController controller;
+
+  List<Trip> select({required DateTime from, required DateTime to, String? client}) {
+    final start = DateTime(from.year, from.month, from.day);
+    final end = DateTime(to.year, to.month, to.day, 23, 59, 59);
+    return controller.trips
+        .where((t) => !t.running)
+        .where((t) => !t.startAt.isBefore(start) && !t.startAt.isAfter(end))
+        .where((t) => client == null || client.isEmpty || t.client == client)
+        .toList()
+      ..sort((a, b) => a.startAt.compareTo(b.startAt));
+  }
+
+  String _unit(String countryCode) =>
+      controller.showMiles(countryCode) ? 'mi' : 'km';
+
+  String _distance(Trip t) => controller.distanceText(t.effectiveKm, t.countryCode);
+
+  /// RFC 4180 quoting, so a client name with a comma does not shift a column.
+  String _csvCell(String value) {
+    if (value.contains(RegExp('[",\n\r]'))) {
+      return '"${value.replaceAll('"', '""')}"';
+    }
+    return value;
+  }
+
+  Future<File> csv({
+    required List<Trip> trips,
+    required DateTime from,
+    required DateTime to,
+    String? client,
+  }) async {
+    final rows = <List<String>>[
+      [
+        'Date',
+        'Start',
+        'End',
+        'Vehicle',
+        'Country',
+        'Purpose',
+        'Category',
+        'Client',
+        'Distance',
+        'Unit',
+        'Distance (km)',
+        'Rate period',
+        'Amount',
+        'Currency',
+        'Odometer photo',
+        'Note',
+      ],
+    ];
+    for (final t in trips) {
+      final q = controller.quoteFor(t);
+      final vehicle = controller.vehicles
+          .where((v) => v.id == t.vehicleId)
+          .map((v) => v.name)
+          .firstOrNull;
+      rows.add([
+        DateFormat('yyyy-MM-dd').format(t.startAt),
+        DateFormat('HH:mm').format(t.startAt),
+        t.endAt == null ? '' : DateFormat('HH:mm').format(t.endAt!),
+        vehicle ?? '',
+        t.countryCode,
+        t.purpose.name,
+        t.categoryId,
+        t.client,
+        _distance(t),
+        _unit(t.countryCode),
+        t.effectiveKm.toStringAsFixed(1),
+        q.period?.label ?? '',
+        q.claimable ? q.amount.toStringAsFixed(2) : '',
+        q.claimable ? q.currency : '',
+        t.photoPath == null ? '' : 'yes',
+        t.note,
+      ]);
+    }
+
+    final buffer = StringBuffer();
+    for (final row in rows) {
+      buffer.writeln(row.map(_csvCell).join(','));
+    }
+    final totals = controller.totalsByCurrency(trips);
+    buffer.writeln();
+    for (final entry in totals.entries) {
+      buffer.writeln('Total,${entry.value.toStringAsFixed(2)},${entry.key}');
+    }
+
+    final dir = await getApplicationDocumentsDirectory();
+    final folder = Directory(p.join(dir.path, 'reports'));
+    await folder.create(recursive: true);
+    final name =
+        'mileage_${DateFormat('yyyyMMdd').format(from)}_${DateFormat('yyyyMMdd').format(to)}.csv';
+    final file = File(p.join(folder.path, name));
+    // A byte order mark, so a spreadsheet opens Arabic and Turkish names as
+    // UTF-8 rather than guessing a legacy code page.
+    await file.writeAsString('\uFEFF$buffer', flush: true);
+    return file;
+  }
+
+  Future<File> pdf({
+    required List<Trip> trips,
+    required DateTime from,
+    required DateTime to,
+    String? client,
+    required bool arabic,
+  }) async {
+    final regular = pw.Font.ttf(
+      await rootBundle.load(
+        arabic
+            ? 'assets/fonts/almarai/Almarai-Regular.ttf'
+            : 'assets/fonts/noto/NotoSans-Regular.ttf',
+      ),
+    );
+    final bold = pw.Font.ttf(
+      await rootBundle.load(
+        arabic
+            ? 'assets/fonts/almarai/Almarai-Bold.ttf'
+            : 'assets/fonts/noto/NotoSans-Bold.ttf',
+      ),
+    );
+    final direction = arabic ? pw.TextDirection.rtl : pw.TextDirection.ltr;
+
+    final doc = pw.Document();
+    final totals = controller.totalsByCurrency(trips);
+    final km = controller.distanceKmOf(trips);
+
+    doc.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(32),
+        textDirection: direction,
+        theme: pw.ThemeData.withFont(base: regular, bold: bold),
+        header: (context) => pw.Container(
+          alignment: arabic ? pw.Alignment.centerRight : pw.Alignment.centerLeft,
+          margin: const pw.EdgeInsets.only(bottom: 12),
+          child: pw.Text(
+            'Mileage log  ${DateFormat('yyyy-MM-dd').format(from)}  to  '
+            '${DateFormat('yyyy-MM-dd').format(to)}',
+            style: pw.TextStyle(font: bold, fontSize: 11, color: PdfColors.grey700),
+          ),
+        ),
+        build: (context) => [
+          pw.Text(
+            'Mileage report',
+            style: pw.TextStyle(font: bold, fontSize: 22),
+          ),
+          pw.SizedBox(height: 4),
+          pw.Text(
+            '${trips.length} trips  ·  ${km.toStringAsFixed(1)} km  ·  '
+            '${totals.entries.map((e) => '${e.value.toStringAsFixed(2)} ${e.key}').join('  ')}',
+            style: const pw.TextStyle(fontSize: 11, color: PdfColors.grey800),
+          ),
+          if (client != null && client.isNotEmpty)
+            pw.Text('Client: $client',
+                style: const pw.TextStyle(fontSize: 11, color: PdfColors.grey800)),
+          pw.SizedBox(height: 14),
+          pw.Table(
+            border: pw.TableBorder(
+              horizontalInside: pw.BorderSide(color: PdfColors.grey300, width: 0.5),
+              bottom: pw.BorderSide(color: PdfColors.grey500, width: 0.8),
+            ),
+            columnWidths: const {
+              0: pw.FlexColumnWidth(2.2),
+              1: pw.FlexColumnWidth(3),
+              2: pw.FlexColumnWidth(2),
+              3: pw.FlexColumnWidth(2),
+              4: pw.FlexColumnWidth(2),
+              5: pw.FlexColumnWidth(2),
+            },
+            children: [
+              pw.TableRow(
+                decoration: const pw.BoxDecoration(color: PdfColors.grey200),
+                children: [
+                  _cell('Date', bold),
+                  _cell('Vehicle', bold),
+                  _cell('Purpose', bold),
+                  _cell('Client', bold),
+                  _cell('Distance', bold),
+                  _cell('Amount', bold),
+                ],
+              ),
+              for (final t in trips)
+                pw.TableRow(
+                  children: [
+                    _cell(DateFormat('yyyy-MM-dd HH:mm').format(t.startAt), regular),
+                    _cell(
+                      controller.vehicles
+                              .where((v) => v.id == t.vehicleId)
+                              .map((v) => v.name)
+                              .firstOrNull ??
+                          '',
+                      regular,
+                    ),
+                    _cell(t.purpose.name, regular),
+                    _cell(t.client, regular),
+                    _cell('${_distance(t)} ${_unit(t.countryCode)}', regular),
+                    _cell(
+                      controller.quoteFor(t).claimable
+                          ? '${controller.quoteFor(t).amount.toStringAsFixed(2)} '
+                              '${controller.quoteFor(t).currency}'
+                          : '-',
+                      regular,
+                    ),
+                  ],
+                ),
+            ],
+          ),
+          pw.SizedBox(height: 18),
+          pw.Text('Rate basis', style: pw.TextStyle(font: bold, fontSize: 13)),
+          pw.SizedBox(height: 6),
+          for (final countryCode in _countriesIn(trips))
+            pw.Padding(
+              padding: const pw.EdgeInsets.only(bottom: 6),
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Text(
+                    '${countryByCode(countryCode).authority} (${countryByCode(countryCode).code})',
+                    style: pw.TextStyle(font: bold, fontSize: 10),
+                  ),
+                  for (final period in countryByCode(countryCode)
+                      .periods
+                      .where((p) => _periodUsed(trips, countryCode, p)))
+                    pw.Text(
+                      '${period.label}  ·  ${countryByCode(countryCode).authorityUrl}',
+                      style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
+                    ),
+                ],
+              ),
+            ),
+          pw.SizedBox(height: 10),
+          pw.Text(
+            'Distance and amounts are calculated from the rate published by the '
+            'tax authority named above, for the date of each trip. Generated by '
+            'Mileage Tracker on this device.',
+            style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
+          ),
+        ],
+      ),
+    );
+
+    final dir = await getApplicationDocumentsDirectory();
+    final folder = Directory(p.join(dir.path, 'reports'));
+    await folder.create(recursive: true);
+    final name =
+        'mileage_${DateFormat('yyyyMMdd').format(from)}_${DateFormat('yyyyMMdd').format(to)}.pdf';
+    final file = File(p.join(folder.path, name));
+    await file.writeAsBytes(await doc.save(), flush: true);
+    return file;
+  }
+
+  static pw.Widget _cell(String text, pw.Font font) => pw.Padding(
+        padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 3),
+        child: pw.Text(text, style: pw.TextStyle(font: font, fontSize: 9)),
+      );
+
+  static Set<String> _countriesIn(List<Trip> trips) =>
+      trips.map((t) => t.countryCode).toSet();
+
+  static bool _periodUsed(List<Trip> trips, String countryCode, RatePeriod period) =>
+      trips.any((t) => t.countryCode == countryCode && period.covers(t.startAt));
+}
+
+/// The label a report screen and a file name both use.
+String rangeLabel(DateTime from, DateTime to) =>
+    '${DateFormat('yyyy-MM-dd').format(from)} - ${DateFormat('yyyy-MM-dd').format(to)}';

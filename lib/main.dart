@@ -1,11 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
-void main() => runApp(const Placeholder());
+import 'app.dart';
+import 'data/providers.dart';
 
-class Placeholder extends StatelessWidget {
-  const Placeholder({super.key});
-  @override
-  Widget build(BuildContext context) => const MaterialApp(
-        home: Scaffold(body: Center(child: Text('Mileage Tracker'))),
-      );
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final controller = await AppController.load();
+  runApp(MileageApp(controller: controller));
 }
