@@ -37,6 +37,28 @@ class ReportBuilder {
 
   /// The unit the page shows: the word the app's own screens use, which in
   /// Arabic is a word and not an abbreviation.
+
+  String _reading(double? value) =>
+      value == null ? '-' : Money.number(value, 'en');
+
+  /// The odometer the period opens on: the first reading entered in it.
+  double? _openingReading(List<Trip> trips) {
+    final ordered = [...trips]..sort((a, b) => a.startAt.compareTo(b.startAt));
+    for (final t in ordered) {
+      if (t.startOdometer != null) return t.startOdometer;
+    }
+    return null;
+  }
+
+  /// The odometer the period closes on: the last reading entered in it.
+  double? _closingReading(List<Trip> trips) {
+    final ordered = [...trips]..sort((a, b) => a.startAt.compareTo(b.startAt));
+    for (final t in ordered.reversed) {
+      if (t.endOdometer != null) return t.endOdometer;
+    }
+    return null;
+  }
+
   String _unitWord(String countryCode, Strings s, double value) =>
       s.unitFor(value, miles: controller.showMiles(countryCode));
 
@@ -199,7 +221,7 @@ class ReportBuilder {
           child: _edge(
             arabic,
             runs(
-              [(f.t('mileageLog'), false), ('  $range', true)],
+              [('${f.t('mileageLog')} ', false), (' $range', true)],
               size: 11,
               color: PdfColors.grey700,
             ),
@@ -218,7 +240,7 @@ class ReportBuilder {
                 (f.trips(trips.length), false),
                 ('  ·  ', false),
                 ('${Money.number(distance, f.code)} ', true),
-                (f.unitFor(distance, miles: miles), false),
+                (' ${f.unitFor(distance, miles: miles)}', false),
                 ('  ·  ', false),
                 (
                   totals.entries
@@ -275,7 +297,11 @@ class ReportBuilder {
                     _cell(f.purposeLabel(t.purpose.name), regular),
                     _cell(t.client, regular),
                     _cell(
-                      '${Money.number(controller.distanceIn(t.effectiveKm, t.countryCode), f.code)} '
+                      // A plain space between the number and the unit. An
+                      // isolate here would keep the space in place, but the
+                      // PDF font has no glyph for the isolate marks and they
+                      // print as boxes, which is worse than a tight gap.
+                      '${Money.number(controller.distanceIn(t.effectiveKm, t.countryCode), f.code)} \u00A0'
                       '${_unitWord(t.countryCode, f, controller.distanceIn(t.effectiveKm, t.countryCode))}',
                       regular,
                       align: pw.Alignment.centerRight,
@@ -295,6 +321,26 @@ class ReportBuilder {
                 ),
             ],
           ),
+          if (_openingReading(trips) != null || _closingReading(trips) != null) ...[
+            pw.SizedBox(height: 14),
+            // Canada asks for the odometer at the start and at the end of the
+            // period, so the page carries both, taken from the readings the
+            // driver already entered on the first and last trip.
+            _edge(
+              arabic,
+              runs(
+                [
+                  ('${f.t('odometerOpening')} ', false),
+                  (_reading(_openingReading(trips)), true),
+                  ('   ·   ', false),
+                  ('${f.t('odometerClosing')} ', false),
+                  (_reading(_closingReading(trips)), true),
+                ],
+                size: 9,
+                color: PdfColors.grey800,
+              ),
+            ),
+          ],
           pw.SizedBox(height: 18),
           pw.Text(f.t('rateBasis'), style: pw.TextStyle(font: boldFont, fontSize: 13)),
           pw.SizedBox(height: 6),

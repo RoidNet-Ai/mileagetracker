@@ -44,22 +44,31 @@ the reading itself, and it is kept beside the number.
 
 ## What this already means for the app
 
-Two authorities ask for the same two fields, and the trip form shows neither:
+Two authorities ask for the same fields, and the trip form carries them:
 
 - **Destination** and **reason for the journey**. Australia asks for both on
-  every journey, and Canada asks for the destination and the purpose. The data
-  model carries a from and a to address and a note, but the stop sheet asks for
-  a purpose, a category and a client. The category is a business label, not the
-  journey's reason. A driver in either country would have to put the
-  destination in the note field to satisfy the authority.
+  every journey, and Canada asks for the destination and the purpose. The stop
+  sheet has a destination field, a purpose, a category and, under "Add details",
+  the reason for the journey. Nothing has to be written into the note field to
+  satisfy either authority.
 - **Journey entry at the end of the journey, or as soon as possible after it.**
   The app does this by design: the stop sheet opens the moment the trip ends.
-- **Odometer at the start and the end of the fiscal period.** Canada asks for
-  it for each vehicle. The app records a reading per trip, so the first and
-  last reading of a period are in the data; whether the report prints them as
-  the period's opening and closing reading is a decision still open.
+- **Odometer at the start and the end of the period.** Canada asks for it for
+  each vehicle. The report now prints both, taken from the first reading entered
+  in the range and the last: "Odometer at the start of the range 41,260.0 ·
+  Odometer at the end of the range 41,505.8".
 
-This is a real, sourced gap and it is queued rather than fixed silently.
+Still open, and not fixed silently:
+
+- **A base year and a three-month sample.** Canada allows a full logbook for one
+  year to set a base year, after which a three-month sample is accepted while
+  use stays within 10% of it. The app has no notion of a base year; every report
+  is computed from the trips in its own range. This is a feature, not a wording
+  change, and it is queued.
+- **A 12-week logbook for Australia.** The ATO's logbook method wants at least
+  12 continuous weeks that are broadly representative. The app records
+  continuous weeks if the driver logs them, but it does not offer a logbook
+  period with its own start and end and its own total.
 
 ## Rate rules already verified and shipped
 

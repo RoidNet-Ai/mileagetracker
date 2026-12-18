@@ -38,6 +38,10 @@ List<Trip> _sampleTrips() {
         distanceKm: km,
         client: client,
         photoPath: photo ? '/tmp/odo.jpg' : null,
+        // Readings as a driver would enter them, so the page can print the
+        // odometer the period opens and closes on.
+        startOdometer: 41230 + id * 30,
+        endOdometer: 41230 + id * 30 + (km / 1.609344),
       );
 
   return [
