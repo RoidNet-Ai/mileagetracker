@@ -155,7 +155,12 @@ class AppTheme {
       ),
       brightness: brightness,
       colorScheme: scheme,
-      fontFamily: family,
+      // Written as literals, not through AppType: the coverage guard reads the
+      // theme's source to learn which families the app draws with. Baloo
+      // Bhaijaan 2 is the fallback that carries the Turkish letters neither
+      // Almarai nor Noto Sans has.
+      fontFamily: arabic ? 'Almarai' : 'Noto Sans',
+      fontFamilyFallback: arabic ? const ['Noto Sans', 'BalooBhaijaan2'] : const ['Almarai', 'BalooBhaijaan2'],
       scaffoldBackgroundColor: p.paper,
       cardTheme: CardThemeData(
         elevation: 0,
