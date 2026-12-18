@@ -160,6 +160,7 @@ class _HomePageState extends State<HomePage> {
           caption: heroCaption,
           progress: _yearProgress(yearKm, vehicle.countryCode),
           running: running != null,
+          settle: '$headline|$yearDistance|${vehicle.id}',
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),

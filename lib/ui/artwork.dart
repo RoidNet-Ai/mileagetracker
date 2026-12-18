@@ -19,6 +19,7 @@ class RouteHero extends StatelessWidget {
     required this.caption,
     required this.progress,
     this.running = false,
+    this.settle,
   });
 
   final String headline;
@@ -27,6 +28,10 @@ class RouteHero extends StatelessWidget {
   /// 0 to 1: how far along the year's distance the log has come.
   final double progress;
   final bool running;
+
+  /// Changing this value settles the headline: a trip saved, a vehicle
+  /// switched, a language chosen. Nothing loops.
+  final Object? settle;
 
   @override
   Widget build(BuildContext context) {
@@ -54,7 +59,9 @@ class RouteHero extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.start,
             children: [
-              Text(
+              EarnedSettle(
+                trigger: settle ?? headline,
+                child: Text(
                 headline,
                 style: TextStyle(
                   fontFamily: AppType.displayFamily(
@@ -68,6 +75,7 @@ class RouteHero extends StatelessWidget {
                   color: p.ink,
                   letterSpacing: -0.5,
                 ),
+              ),
               ),
               const SizedBox(height: 8),
               Text(caption, style: Theme.of(context).textTheme.bodyMedium),
