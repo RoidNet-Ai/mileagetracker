@@ -41,22 +41,31 @@ class ReportBuilder {
   String _reading(double? value) =>
       value == null ? '-' : Money.number(value, 'en');
 
-  /// The odometer the period opens on: the first reading entered in it.
-  double? _openingReading(List<Trip> trips) {
+  /// The first odometer reading logged inside the chosen range, and the trip
+  /// it belongs to, so the page can say when it was taken.
+  Trip? _firstReadingTrip(List<Trip> trips) {
     final ordered = [...trips]..sort((a, b) => a.startAt.compareTo(b.startAt));
     for (final t in ordered) {
-      if (t.startOdometer != null) return t.startOdometer;
+      if (t.startOdometer != null) return t;
     }
     return null;
   }
 
-  /// The odometer the period closes on: the last reading entered in it.
-  double? _closingReading(List<Trip> trips) {
+  Trip? _lastReadingTrip(List<Trip> trips) {
     final ordered = [...trips]..sort((a, b) => a.startAt.compareTo(b.startAt));
     for (final t in ordered.reversed) {
-      if (t.endOdometer != null) return t.endOdometer;
+      if (t.endOdometer != null) return t;
     }
     return null;
+  }
+
+  double? _firstReading(List<Trip> trips) => _firstReadingTrip(trips)?.startOdometer;
+
+  double? _lastReading(List<Trip> trips) => _lastReadingTrip(trips)?.endOdometer;
+
+  String _readingDate(List<Trip> trips, {required bool first}) {
+    final t = first ? _firstReadingTrip(trips) : _lastReadingTrip(trips);
+    return t == null ? '-' : DateFormat('yyyy-MM-dd').format(t.startAt);
   }
 
   String _unitWord(String countryCode, Strings s, double value) =>
@@ -321,20 +330,24 @@ class ReportBuilder {
                 ),
             ],
           ),
-          if (_openingReading(trips) != null || _closingReading(trips) != null) ...[
+          if (_firstReading(trips) != null || _lastReading(trips) != null) ...[
             pw.SizedBox(height: 14),
-            // Canada asks for the odometer at the start and at the end of the
-            // period, so the page carries both, taken from the readings the
-            // driver already entered on the first and last trip.
+            // The odometer readings that actually fall inside the chosen
+            // range, with their dates. These are not the readings at the
+            // fiscal period's boundaries: the app does not ask for those yet,
+            // so the page says exactly what it has instead.
             _edge(
               arabic,
               runs(
                 [
-                  ('${f.t('odometerOpening')} ', false),
-                  (_reading(_openingReading(trips)), true),
+                  ('${f.t('firstReading')} ', false),
+                  // One run for the number and its date: a space between two
+                  // Latin runs in an Arabic line is a boundary, and it is
+                  // absorbed there, so the two would touch.
+                  ('${_reading(_firstReading(trips))} (${_readingDate(trips, first: true)})', true),
                   ('   ·   ', false),
-                  ('${f.t('odometerClosing')} ', false),
-                  (_reading(_closingReading(trips)), true),
+                  ('${f.t('lastReading')} ', false),
+                  ('${_reading(_lastReading(trips))} (${_readingDate(trips, first: false)})', true),
                 ],
                 size: 9,
                 color: PdfColors.grey800,
