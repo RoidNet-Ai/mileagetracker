@@ -55,12 +55,15 @@ class _MileageAppState extends State<MileageApp>
   @override
   Widget build(BuildContext context) {
     final controller = widget.controller;
-    final language = controller.settings.language;
     return AppScope(
       controller: controller,
       child: AnimatedBuilder(
         animation: controller,
         builder: (context, _) {
+          // Read inside the builder: the language lives on the controller, and
+          // a value captured outside it never changes when the setting does,
+          // which is what made the switch look like it took a minute.
+          final language = controller.settings.language;
           final chosen = language == 'system' ? null : Locale(language);
           return TickerMode(
             enabled: _resumed,

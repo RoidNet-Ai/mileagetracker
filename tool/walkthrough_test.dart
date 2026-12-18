@@ -49,6 +49,7 @@ void main() {
   setUpAll(_loadFonts);
 
   setUp(() async {
+    // ignore: invalid_use_of_visible_for_testing_member
     SharedPreferences.setMockInitialValues({});
     dir = await Directory.systemTemp.createTemp('mileage_walk');
     final store = await AppStore.open(dir);
@@ -73,6 +74,19 @@ void main() {
       find.byType(MileageApp),
       matchesGoldenFile('../test/shots/walk/$name.png'),
     );
+  }
+
+
+  /// Taps something that writes to the store. The store's write is real file
+  /// IO, which the fake clock never completes on its own, so the future that
+  /// closes the dialog or ends the trip would hang. runAsync lets it finish.
+  Future<void> tapWriting(WidgetTester tester, Finder finder) async {
+    await tester.runAsync(() async {
+      await tester.tap(finder);
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+    });
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
   }
 
   testWidgets('a first launch, walked to a finished trip', (tester) async {
@@ -110,28 +124,20 @@ void main() {
     await shot(tester, 'w05_add_vehicle');
 
     await tester.enterText(find.byType(TextField).at(0), 'Transit Van');
-    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pump(const Duration(milliseconds: 400));
+    await tapWriting(tester, find.widgetWithText(FilledButton, 'Save'));
     expect(controller.vehicles.length, 1);
     await shot(tester, 'w06_home_vehicle');
 
-    await tester.tap(find.text('Start a trip').last);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pump(const Duration(milliseconds: 400));
+    await tapWriting(tester, find.text('Start a trip').last);
     expect(controller.trips.first.running, isTrue);
     await shot(tester, 'w07_trip_running');
 
-    await tester.tap(find.text('End the trip').last);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pump(const Duration(milliseconds: 400));
+    await tapWriting(tester, find.text('End the trip').last);
     await shot(tester, 'w08_save_sheet');
 
     // Odometer first, distance second.
     await tester.enterText(find.byType(TextField).at(1), '18.4');
-    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pump(const Duration(milliseconds: 400));
+    await tapWriting(tester, find.widgetWithText(FilledButton, 'Save'));
     expect(controller.trips.first.running, isFalse);
     await shot(tester, 'w09_trip_saved');
 
@@ -143,28 +149,24 @@ void main() {
     await tester.tap(find.text('Settings').last);
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('العربية'));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pump(const Duration(milliseconds: 400));
+    await tapWriting(tester, find.text('العربية'));
     expect(controller.settings.language, 'ar');
     await shot(tester, 'w11_settings_ar');
 
-    await tester.tap(find.text('القيادة').last);
+    await tester.tap(find.textContaining('القيادة').last);
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 400));
     await shot(tester, 'w12_home_ar');
 
-    await tester.tap(find.text('التقارير').last);
+    await tester.tap(find.textContaining('التقارير').last);
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 400));
     await shot(tester, 'w13_reports_ar');
 
-    await tester.tap(find.text('الإعدادات').last);
+    await tester.tap(find.textContaining('الإعدادات').last);
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('English'));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pump(const Duration(milliseconds: 400));
+    await tapWriting(tester, find.text('English'));
     expect(controller.settings.language, 'en');
     await shot(tester, 'w14_settings_en_again');
 

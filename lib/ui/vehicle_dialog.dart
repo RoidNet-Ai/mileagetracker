@@ -12,77 +12,98 @@ Future<void> showAddVehicleDialog(
   BuildContext context,
   AppController c,
   Strings s,
-) async {
-  final name = TextEditingController();
-  final plate = TextEditingController();
-  final odo = TextEditingController();
-  var country = 'US';
-  await showDialog<void>(
-    context: context,
-    builder: (dialogContext) => StatefulBuilder(
-      builder: (dialogContext, setState) => AlertDialog(
-        title: Text(s.t('newVehicle')),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: name,
-                decoration: InputDecoration(labelText: s.t('vehicleName')),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: plate,
-                decoration: InputDecoration(labelText: s.t('plate')),
-              ),
-              const SizedBox(height: 10),
-              DropdownButtonFormField<String>(
-                initialValue: country,
-                decoration: InputDecoration(labelText: s.t('country')),
-                items: [
-                  for (final c in allCountries)
-                    DropdownMenuItem(value: c.code, child: Text(s.t(c.nameKey))),
-                ],
-                onChanged: (v) => setState(() => country = v ?? country),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: odo,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
-                decoration:
-                    InputDecoration(labelText: s.t('openingOdometer')),
-              ),
-            ],
-          ),
+) =>
+    showDialog<void>(
+      context: context,
+      builder: (_) => _AddVehicleDialog(controller: c, s: s),
+    );
+
+class _AddVehicleDialog extends StatefulWidget {
+  const _AddVehicleDialog({required this.controller, required this.s});
+
+  final AppController controller;
+  final Strings s;
+
+  @override
+  State<_AddVehicleDialog> createState() => _AddVehicleDialogState();
+}
+
+class _AddVehicleDialogState extends State<_AddVehicleDialog> {
+  // The controllers belong to this widget, not to the function that opened it:
+  // they are disposed when the dialog is really gone, not the moment the save
+  // future returns, while the closing animation still builds the fields.
+  final _name = TextEditingController();
+  final _plate = TextEditingController();
+  final _odo = TextEditingController();
+  String _country = 'US';
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _plate.dispose();
+    _odo.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final s = widget.s;
+    final label = _name.text.trim().isEmpty ? s.t('vehicle') : _name.text.trim();
+    await widget.controller.addVehicle(Vehicle(
+      id: '${DateTime.now().microsecondsSinceEpoch}',
+      name: label,
+      plate: _plate.text.trim(),
+      countryCode: _country,
+      unitMiles: countryByCode(_country).unit == RateUnit.mile,
+      openingOdometer: double.tryParse(_odo.text.replaceAll(',', '.')) ?? 0,
+    ));
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.s;
+    return AlertDialog(
+      title: Text(s.t('newVehicle')),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _name,
+              decoration: InputDecoration(labelText: s.t('vehicleName')),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _plate,
+              decoration: InputDecoration(labelText: s.t('plate')),
+            ),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String>(
+              initialValue: _country,
+              decoration: InputDecoration(labelText: s.t('country')),
+              items: [
+                for (final c in allCountries)
+                  DropdownMenuItem(value: c.code, child: Text(s.t(c.nameKey))),
+              ],
+              onChanged: (v) => setState(() => _country = v ?? _country),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _odo,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(labelText: s.t('openingOdometer')),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(s.t('cancel')),
-          ),
-          FilledButton(
-            onPressed: () async {
-              final label =
-                  name.text.trim().isEmpty ? s.t('vehicle') : name.text.trim();
-              await c.addVehicle(Vehicle(
-                id: '${DateTime.now().microsecondsSinceEpoch}',
-                name: label,
-                plate: plate.text.trim(),
-                countryCode: country,
-                unitMiles: countryByCode(country).unit == RateUnit.mile,
-                openingOdometer:
-                    double.tryParse(odo.text.replaceAll(',', '.')) ?? 0,
-              ));
-              if (dialogContext.mounted) Navigator.of(dialogContext).pop();
-            },
-            child: Text(s.t('save')),
-          ),
-        ],
       ),
-    ),
-  );
-  name.dispose();
-  plate.dispose();
-  odo.dispose();
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(s.t('cancel')),
+        ),
+        FilledButton(onPressed: _save, child: Text(s.t('save'))),
+      ],
+    );
+  }
 }
