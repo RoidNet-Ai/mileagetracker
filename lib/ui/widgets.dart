@@ -210,10 +210,19 @@ enum PillTone { neutral, route, amber, earned }
 
 /// The empty state every list uses, so "nothing here" never looks broken.
 class EmptyState extends StatelessWidget {
-  const EmptyState({super.key, required this.title, required this.body, this.icon});
+  const EmptyState({
+    super.key,
+    required this.title,
+    required this.body,
+    this.icon,
+    this.action,
+  });
   final String title;
   final String body;
   final IconData? icon;
+
+  /// What the person can do about the empty state, when there is something.
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -230,6 +239,10 @@ class EmptyState extends StatelessWidget {
           Text(title, style: theme.textTheme.titleMedium, textAlign: TextAlign.center),
           const SizedBox(height: 8),
           Text(body, style: theme.textTheme.bodyMedium, textAlign: TextAlign.center),
+          if (action != null) ...[
+            const SizedBox(height: 18),
+            action!,
+          ],
         ],
       ),
     );

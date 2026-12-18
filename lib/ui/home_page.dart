@@ -16,6 +16,7 @@ import '../rates/rate_engine.dart';
 import 'artwork.dart';
 import 'motion.dart';
 import 'trips_page.dart';
+import 'vehicle_dialog.dart';
 import 'widgets.dart';
 
 /// The one screen that has to be fast: the year's figure at the top, one
@@ -90,6 +91,11 @@ class _HomePageState extends State<HomePage> {
               icon: Icons.directions_car_outlined,
               title: s.t('newVehicle'),
               body: s.t('noVehicleBody'),
+              action: FilledButton.icon(
+                onPressed: () => showAddVehicleDialog(context, c, s),
+                icon: const Icon(Icons.add),
+                label: Text(s.t('newVehicle')),
+              ),
             ),
           ),
         ],
