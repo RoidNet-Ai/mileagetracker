@@ -4,6 +4,17 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// AdMob application id for the manifest placeholder. The real id arrives from
+// CI (ADMOB_APP_ID_ANDROID); the Google test app id is only the fallback so a
+// proof build can start the SDK. Store builds inject the real id, and the Dart
+// side still refuses to request an ad unless the unit ids are real too.
+val admobAppId: String =
+    (System.getenv("ADMOB_APP_ID_ANDROID")
+        ?: (project.findProperty("ADMOB_APP_ID_ANDROID") as String?))
+        ?.trim()
+        ?.takeIf { it.startsWith("ca-app-pub-") }
+        ?: "ca-app-pub-3940256099942544~3347511713"
+
 android {
     namespace = "com.roidnet.mileagetracker"
     compileSdk = 37
@@ -28,6 +39,7 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["admobAppId"] = admobAppId
     }
 
     buildTypes {

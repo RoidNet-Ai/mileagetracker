@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/billing.dart';
 import '../core/config/app_config.dart';
 import '../core/l10n/strings.dart';
 import '../core/theme/app_theme.dart';
 import '../data/models.dart';
 import '../data/providers.dart';
 import '../rates/rate_data.dart';
+import 'paywall.dart';
 import 'rates_page.dart';
 import 'widgets.dart';
 
@@ -80,12 +82,40 @@ class SettingsPage extends StatelessWidget {
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
-                  onPressed: () => _addVehicle(context, c, s),
+                  onPressed: () {
+                    // One vehicle is free; a second is what the unlock buys.
+                    if (!Billing.isPro.value &&
+                        c.vehicles.length >= Billing.freeVehicles) {
+                      openPaywall(context);
+                      return;
+                    }
+                    _addVehicle(context, c, s);
+                  },
                   icon: const Icon(Icons.add),
                   label: Text(s.t('newVehicle')),
                 ),
               ),
             ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        ValueListenableBuilder<bool>(
+          valueListenable: Billing.isPro,
+          builder: (context, pro, _) => SectionCard(
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(
+                pro ? Icons.verified_outlined : Icons.lock_open_outlined,
+                color: pro ? p.earned : p.inkSoft,
+              ),
+              title: Text(pro ? s.t('proActive') : s.t('unlockTitle')),
+              subtitle: Text(
+                pro ? s.t('unlockNoAds') : s.t('proFree'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              trailing: pro ? null : const Icon(Icons.chevron_right),
+              onTap: pro ? null : () => openPaywall(context),
+            ),
           ),
         ),
         const SizedBox(height: 12),

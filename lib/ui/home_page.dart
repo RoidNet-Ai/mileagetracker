@@ -124,10 +124,14 @@ class _HomePageState extends State<HomePage> {
       children: [
         Row(
           children: [
-            Pill(text: vehicle.name, tone: PillTone.route),
+            Flexible(
+              child: Pill(text: vehicle.name, tone: PillTone.route),
+            ),
             const SizedBox(width: 8),
-            Pill(text: s.t(country.nameKey), tone: PillTone.neutral),
-            const Spacer(),
+            Flexible(
+              child: Pill(text: s.t(country.nameKey), tone: PillTone.neutral),
+            ),
+            const SizedBox(width: 4),
             IconButton(
               tooltip: s.t('vehicle'),
               onPressed: () => openVehiclePicker(context),
@@ -510,6 +514,7 @@ class _SaveTripSheetState extends State<SaveTripSheet> {
               const SizedBox(height: 12),
               DropdownButtonFormField<Purpose>(
                 initialValue: _purpose,
+              isExpanded: true,
                 decoration: InputDecoration(labelText: s.t('purpose')),
                 items: [
                   for (final purpose in Purpose.values)
@@ -542,6 +547,7 @@ class _SaveTripSheetState extends State<SaveTripSheet> {
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   initialValue: _category,
+                  isExpanded: true,
                   decoration: InputDecoration(labelText: s.t('category')),
                   items: [
                     for (final cat in c.categories)

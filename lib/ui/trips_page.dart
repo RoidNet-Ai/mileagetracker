@@ -58,11 +58,13 @@ class TripRow extends StatelessWidget {
                     children: [
                       Text(s.d(time), style: Theme.of(context).textTheme.titleMedium),
                       const SizedBox(width: 8),
-                      Pill(
-                        text: purposeLabel(s, trip.purpose.name),
-                        tone: trip.purpose == Purpose.personal
-                            ? PillTone.neutral
-                            : PillTone.route,
+                      Flexible(
+                        child: Pill(
+                          text: purposeLabel(s, trip.purpose.name),
+                          tone: trip.purpose == Purpose.personal
+                              ? PillTone.neutral
+                              : PillTone.route,
+                        ),
                       ),
                       if (trip.photoPath != null) ...[
                         const SizedBox(width: 6),
@@ -310,6 +312,7 @@ class _TripEditorSheetState extends State<TripEditorSheet> {
             const SizedBox(height: 12),
             DropdownButtonFormField<Purpose>(
               initialValue: _purpose,
+              isExpanded: true,
               decoration: InputDecoration(labelText: s.t('purpose')),
               items: [
                 for (final purpose in Purpose.values)
@@ -323,6 +326,7 @@ class _TripEditorSheetState extends State<TripEditorSheet> {
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               initialValue: _category,
+              isExpanded: true,
               decoration: InputDecoration(labelText: s.t('category')),
               items: [
                 for (final cat in widget.controller.categories)

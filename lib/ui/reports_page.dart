@@ -2,6 +2,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../core/ads/banner_ad_bar.dart';
 import '../core/l10n/strings.dart';
 import '../core/theme/app_theme.dart';
 import '../data/providers.dart';
@@ -95,8 +96,14 @@ class _ReportsPageState extends State<ReportsPage> {
                   Expanded(
                     child: OutlinedButton(
                       onPressed: () => _pickDate(isFrom: true),
-                      child: Text(
-                        '${s.t('fromDate')}  ${DateFormat('yyyy-MM-dd').format(_from)}',
+                      // A date button shrinks its label rather than pushing the
+                      // row past the screen in a long language.
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(
+                          '${s.t('fromDate')}  ${DateFormat('yyyy-MM-dd').format(_from)}',
+                        ),
                       ),
                     ),
                   ),
@@ -104,8 +111,12 @@ class _ReportsPageState extends State<ReportsPage> {
                   Expanded(
                     child: OutlinedButton(
                       onPressed: () => _pickDate(isFrom: false),
-                      child: Text(
-                        '${s.t('toDate')}  ${DateFormat('yyyy-MM-dd').format(_to)}',
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(
+                          '${s.t('toDate')}  ${DateFormat('yyyy-MM-dd').format(_to)}',
+                        ),
                       ),
                     ),
                   ),
@@ -114,6 +125,7 @@ class _ReportsPageState extends State<ReportsPage> {
               const SizedBox(height: 12),
               DropdownButtonFormField<String?>(
                 initialValue: _client,
+                isExpanded: true,
                 decoration: InputDecoration(labelText: s.t('client')),
                 items: [
                   DropdownMenuItem<String?>(
@@ -210,6 +222,7 @@ class _ReportsPageState extends State<ReportsPage> {
           s.t('reportNote'),
           style: Theme.of(context).textTheme.bodySmall,
         ),
+        const BannerAdBar(),
       ],
     );
   }

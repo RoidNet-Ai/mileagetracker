@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/ads/banner_ad_bar.dart';
 import '../core/l10n/strings.dart';
 import '../core/theme/app_theme.dart';
 import '../data/models.dart';
@@ -46,6 +47,7 @@ class RatesPage extends StatelessWidget {
           '${s.t('readOn')} ${s.d('2026-12-18')}',
           style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.inkSoft),
         ),
+        const BannerAdBar(),
       ],
     );
   }

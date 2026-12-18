@@ -131,7 +131,7 @@ class AppStore {
   }
 
   Future<void> save() async {
-    final text = const JsonEncoder.withIndent(' ').convert(data.toJson());
+    final text = jsonEncode(data.toJson());
     final tmp = File('${file.path}.tmp');
     await tmp.writeAsString(text, flush: true);
     if (await file.exists()) {

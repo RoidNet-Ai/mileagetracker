@@ -60,13 +60,17 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> saveSettings(AppSettings s) async {
-    await store.replace(AppData(
+    // Repaint first, write behind it. A language or unit change is a repaint,
+    // not a disk operation: waiting for the save made the screen sit in the
+    // old language until the whole log had been written.
+    store.data = AppData(
       trips: trips,
       vehicles: vehicles,
       categories: categories,
       settings: s,
-    ));
+    );
     notifyListeners();
+    await store.save();
   }
 
   Future<Trip> startTrip({double? odometer, String? client}) async {
