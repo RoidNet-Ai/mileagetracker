@@ -8,14 +8,17 @@ import 'package:path_provider/path_provider.dart';
 
 import '../core/l10n/strings.dart';
 import '../core/theme/app_theme.dart';
+import '../core/util/money.dart';
 import '../data/models.dart';
 import '../data/providers.dart';
 import '../rates/rate_data.dart';
+import '../rates/rate_engine.dart';
+import 'artwork.dart';
 import 'trips_page.dart';
 import 'widgets.dart';
 
-/// The one screen that has to be fast: start the clock with one tap, stop it
-/// with one tap, and fill in the odometer either time.
+/// The one screen that has to be fast: the year's figure at the top, one
+/// button to start, one to stop, and the odometer either time.
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
@@ -30,8 +33,11 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
+    // The clock only repaints while a trip is running, so an idle screen is
+    // completely still: no wake-ups, no frames, nothing draining the battery.
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
+      if (!mounted) return;
+      if (AppScope.of(context).runningTrip != null) setState(() {});
     });
   }
 
@@ -46,8 +52,7 @@ class _HomePageState extends State<HomePage> {
     final odo = double.tryParse(_odometer.text.replaceAll(',', '.'));
     await c.startTrip(odometer: odo);
     _odometer.clear();
-    if (!mounted) return;
-    setState(() {});
+    if (mounted) setState(() {});
   }
 
   Future<void> _stop(AppController c, Trip trip) async {
@@ -57,12 +62,7 @@ class _HomePageState extends State<HomePage> {
       backgroundColor: Colors.transparent,
       builder: (_) => SaveTripSheet(trip: trip),
     );
-    if (saved != null && mounted) {
-      setState(() {});
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(Strings.of(context).t('photoSaved'))),
-      );
-    }
+    if (saved != null && mounted) setState(() {});
   }
 
   @override
@@ -72,6 +72,38 @@ class _HomePageState extends State<HomePage> {
     final p = AppPalette.of(context);
     final running = c.runningTrip;
     final vehicle = c.currentVehicle;
+
+    if (vehicle == null) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+        children: [
+          PageHeader(kicker: s.t('tabDrive'), title: s.t('tripsTitle')),
+          const SizedBox(height: 18),
+          SectionCard(
+            child: EmptyState(
+              icon: Icons.directions_car_outlined,
+              title: s.t('newVehicle'),
+              body: s.t('noVehicleBody'),
+            ),
+          ),
+        ],
+      );
+    }
+
+    final country = countryByCode(vehicle.countryCode);
+    final yearStart = country.taxYearStart(DateTime.now());
+    final yearTrips =
+        c.trips.where((t) => !t.running && !t.startAt.isBefore(yearStart));
+    final yearTotals = c.totalsByCurrency(yearTrips);
+    final yearKm = c.distanceKmOf(yearTrips);
+    final headline = yearTotals.isEmpty
+        ? '-'
+        : yearTotals.entries
+            .map((e) => Money.amount(e.value, e.key, s.code))
+            .join('  ');
+    final unit = c.showMiles(vehicle.countryCode) ? s.t('mi') : s.t('km');
+    final yearDistance = c.distanceText(yearKm, vehicle.countryCode);
+
     final today = DateTime.now();
     final todayTrips = c.trips.where((t) =>
         !t.running &&
@@ -82,107 +114,134 @@ class _HomePageState extends State<HomePage> {
     final todayTotals = c.totalsByCurrency(todayTrips);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
       children: [
-        PageHeader(kicker: s.t('tabDrive'), title: s.t('tripsTitle')),
+        Row(
+          children: [
+            Pill(text: vehicle.name, tone: PillTone.route),
+            const SizedBox(width: 8),
+            Pill(text: s.t(country.nameKey), tone: PillTone.neutral),
+            const Spacer(),
+            IconButton(
+              tooltip: s.t('vehicle'),
+              onPressed: () => openVehiclePicker(context),
+              icon: Icon(Icons.swap_horiz, color: p.inkSoft),
+            ),
+          ],
+        ),
+        RouteHero(
+          headline: headline,
+          caption: '${s.t('yearToDate')}  ·  $yearDistance $unit',
+          progress: _yearProgress(yearKm, vehicle.countryCode),
+          running: running != null,
+        ),
+        const SizedBox(height: 20),
+        if (running != null)
+          _runningCard(context, c, s, running)
+        else
+          _startButton(context, c, s, vehicle),
         const SizedBox(height: 18),
-        if (vehicle == null)
-          SectionCard(
-            child: EmptyState(
-              icon: Icons.directions_car_outlined,
-              title: s.t('newVehicle'),
-              body: s.t('noVehicleBody'),
-            ),
-          )
-        else ...[
-          _vehicleStrip(context, c, s, vehicle),
-          const SizedBox(height: 14),
-          if (running != null)
-            _runningCard(context, c, s, running)
-          else
-            _idleCard(context, c, s, vehicle),
-          const SizedBox(height: 14),
-          SectionCard(
-            title: s.t('todayTotal'),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Figure(
-                    value: c.distanceText(todayKm, vehicle.countryCode),
-                    label: c.showMiles(vehicle.countryCode)
-                        ? '${s.t('totalDistance')} (${s.t('mi')})'
-                        : '${s.t('totalDistance')} (${s.t('km')})',
+        SectionCard(
+          title: s.t('todayTotal'),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Figure(
+                      value: c.distanceText(todayKm, vehicle.countryCode),
+                      label: '${s.t('totalDistance')} ($unit)',
+                    ),
                   ),
-                ),
-                Expanded(
-                  child: Figure(
-                    value: todayTotals.isEmpty
-                        ? '-'
-                        : todayTotals.entries
-                            .map((e) => '${e.value.toStringAsFixed(2)} ${e.key}')
-                            .join('  '),
-                    label: s.t('claimable'),
-                    color: p.earned,
-                    size: 22,
+                  Expanded(
+                    child: Figure(
+                      value: todayTotals.isEmpty
+                          ? '-'
+                          : todayTotals.entries
+                              .map((e) => Money.amount(e.value, e.key, s.code))
+                              .join('  '),
+                      label: s.t('claimable'),
+                      color: p.earned,
+                      size: 22,
+                    ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              WeekBars(values: _lastSevenDays(c), today: today.weekday - 1),
+            ],
           ),
-          const SizedBox(height: 14),
-          _recent(context, c, s),
-        ],
+        ),
+        const SizedBox(height: 14),
+        _recent(context, c, s),
       ],
     );
   }
 
-  Widget _vehicleStrip(BuildContext context, AppController c, Strings s, Vehicle v) {
+  /// How far through the tax year the log has come. Where the country caps the
+  /// distance (Australia's 5,000 km), the bar follows that cap instead.
+  double _yearProgress(double km, String countryCode) {
+    final country = countryByCode(countryCode);
+    final cap = country.periodFor(DateTime.now())?.annualCap;
+    if (cap != null) {
+      final used = RateEngine.toUnit(km, country.unit);
+      return cap == 0 ? 0 : (used / cap).clamp(0.0, 1.0);
+    }
+    final start = country.taxYearStart(DateTime.now());
+    final end = country.taxYearEnd(DateTime.now());
+    final total = end.difference(start).inDays;
+    final gone = DateTime.now().difference(start).inDays;
+    return total == 0 ? 0 : (gone / total).clamp(0.0, 1.0);
+  }
+
+  List<double> _lastSevenDays(AppController c) {
+    final now = DateTime.now();
+    return [
+      for (var i = 6; i >= 0; i--)
+        c.distanceKmOf(c.trips.where((t) {
+          final d = now.subtract(Duration(days: i));
+          return !t.running &&
+              t.startAt.year == d.year &&
+              t.startAt.month == d.month &&
+              t.startAt.day == d.day;
+        })),
+    ];
+  }
+
+  Widget _startButton(BuildContext context, AppController c, Strings s, Vehicle v) {
     final p = AppPalette.of(context);
-    final country = countryByCode(v.countryCode);
-    return Row(
+    return Column(
       children: [
-        Pill(text: v.name, tone: PillTone.route),
-        const SizedBox(width: 8),
-        Pill(text: s.t(country.nameKey), tone: PillTone.neutral),
-        const Spacer(),
-        IconButton(
-          tooltip: s.t('vehicle'),
-          onPressed: () => openVehiclePicker(context),
-          icon: Icon(Icons.swap_horiz, color: p.inkSoft),
+        FilledButton.icon(
+          onPressed: () => _start(c),
+          icon: const Icon(Icons.play_arrow_rounded, size: 28),
+          label: Text(s.t('startTrip')),
+          style: FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(74),
+            backgroundColor: p.route,
+            textStyle: TextStyle(
+              fontFamily: AppType.bodyFamily(s.code == 'ar'),
+              fontSize: 19,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          s.t('tapToStart'),
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 6),
+        TextField(
+          controller: _odometer,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+            isDense: true,
+            labelText: s.t('odometerStart'),
+            suffixText: c.showMiles(v.countryCode) ? s.t('mi') : s.t('km'),
+          ),
         ),
       ],
-    );
-  }
-
-  Widget _idleCard(BuildContext context, AppController c, Strings s, Vehicle v) {
-    final p = AppPalette.of(context);
-    return SectionCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(s.t('tapToStart'), style: Theme.of(context).textTheme.bodyMedium),
-          const SizedBox(height: 14),
-          TextField(
-            controller: _odometer,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(
-              labelText: s.t('odometerStart'),
-              suffixText: c.showMiles(v.countryCode) ? s.t('mi') : s.t('km'),
-            ),
-          ),
-          const SizedBox(height: 14),
-          FilledButton.icon(
-            onPressed: () => _start(c),
-            icon: const Icon(Icons.play_arrow_rounded),
-            label: Text(s.t('startTrip')),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(64),
-              backgroundColor: p.route,
-              textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -197,21 +256,14 @@ class _HomePageState extends State<HomePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Pill(text: s.t('runningNow'), tone: PillTone.amber),
-              const Spacer(),
-              Text(s.t('startTrip'), style: Theme.of(context).textTheme.bodySmall),
-            ],
-          ),
+          Pill(text: s.t('runningNow'), tone: PillTone.amber),
           const SizedBox(height: 12),
           Text(
             s.d('$hh:$mm:$ss'),
             style: TextStyle(
-              fontFamily: AppType.display,
-              fontFamilyFallback: AppType.fallbackFor(false),
+              fontFamily: AppType.displayFamily(s.code == 'ar'),
               fontSize: 46,
-              fontWeight: FontWeight.w700,
+              fontWeight: AppType.displayWeight(s.code == 'ar'),
               color: p.ink,
               height: 1.05,
             ),
@@ -229,7 +281,11 @@ class _HomePageState extends State<HomePage> {
             style: FilledButton.styleFrom(
               minimumSize: const Size.fromHeight(64),
               backgroundColor: p.ink,
-              textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              textStyle: TextStyle(
+                fontFamily: AppType.bodyFamily(s.code == 'ar'),
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],
@@ -249,13 +305,14 @@ class _HomePageState extends State<HomePage> {
         ),
       );
     }
+    final shown = recent.take(4).toList();
     return SectionCard(
       title: s.t('tripsTitle'),
       child: Column(
         children: [
-          for (final t in recent.take(4)) ...[
+          for (final t in shown) ...[
             TripRow(trip: t, onTap: () => openTripEditor(context, t)),
-            if (t != recent.take(4).last) const Divider(height: 18),
+            if (t != shown.last) const Divider(height: 18),
           ],
         ],
       ),
@@ -353,7 +410,8 @@ class _SaveTripSheetState extends State<SaveTripSheet> {
                           const TextInputType.numberWithOptions(decimal: true),
                       decoration: InputDecoration(
                         labelText: s.t('odometerEnd'),
-                        suffixText: c.showMiles(vehicle.countryCode) ? s.t('mi') : s.t('km'),
+                        suffixText:
+                            c.showMiles(vehicle.countryCode) ? s.t('mi') : s.t('km'),
                       ),
                     ),
                   ),

@@ -32,7 +32,6 @@ flutter:
   assets:
     - assets/fonts/almarai/
     - assets/fonts/noto/
-    - assets/fonts/amiri/
   fonts:
     - family: Almarai
       fonts:
@@ -45,9 +44,4 @@ flutter:
       fonts:
         - asset: assets/fonts/noto/NotoSans-Regular.ttf
         - asset: assets/fonts/noto/NotoSans-Bold.ttf
-          weight: 700
-    - family: Amiri
-      fonts:
-        - asset: assets/fonts/amiri/Amiri-Regular.ttf
-        - asset: assets/fonts/amiri/Amiri-Bold.ttf
           weight: 700

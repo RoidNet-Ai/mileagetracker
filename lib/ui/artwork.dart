@@ -1,0 +1,249 @@
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../core/theme/app_theme.dart';
+import '../rates/rate_data.dart';
+
+/// Artwork drawn by code, in this app's own subject: a road, a distance, a
+/// rate band. No stock pictures, no empty boxes.
+
+/// The home hero: a road running from a start pin to the end of the month,
+/// with the year's claimable figure sitting on it.
+class RouteHero extends StatelessWidget {
+  const RouteHero({
+    super.key,
+    required this.headline,
+    required this.caption,
+    required this.progress,
+    this.running = false,
+  });
+
+  final String headline;
+  final String caption;
+
+  /// 0 to 1: how far along the year's distance the log has come.
+  final double progress;
+  final bool running;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    return SizedBox(
+      height: 196,
+      child: CustomPaint(
+        painter: _RoutePainter(
+          line: p.line,
+          route: p.route,
+          marker: running ? p.amber : p.earned,
+          progress: progress.clamp(0.0, 1.0),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.start,
+            children: [
+              Text(
+                headline,
+                style: TextStyle(
+                  fontFamily: AppType.displayFamily(false),
+                  fontSize: 38,
+                  height: 1.05,
+                  fontWeight: AppType.displayWeight(false),
+                  color: p.ink,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(caption, style: Theme.of(context).textTheme.bodySmall),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RoutePainter extends CustomPainter {
+  _RoutePainter({
+    required this.line,
+    required this.route,
+    required this.marker,
+    required this.progress,
+  });
+
+  final Color line;
+  final Color route;
+  final Color marker;
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final base = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 18
+      ..strokeCap = StrokeCap.round
+      ..color = line.withValues(alpha: 0.7);
+
+    final path = Path()
+      ..moveTo(-20, size.height * 0.84)
+      ..cubicTo(
+        size.width * 0.26,
+        size.height * 0.60,
+        size.width * 0.58,
+        size.height * 1.02,
+        size.width + 24,
+        size.height * 0.76,
+      );
+
+    canvas.drawPath(path, base);
+
+    // The travelled part of the road, measured along the same path.
+    final metric = path.computeMetrics().first;
+    final travelled = metric.extractPath(0, metric.length * progress);
+    canvas.drawPath(
+      travelled,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 18
+        ..strokeCap = StrokeCap.round
+        ..color = route.withValues(alpha: 0.20),
+    );
+
+    // Dashes down the middle of the road, so it reads as a road and not a line.
+    final dash = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..color = Colors.white.withValues(alpha: 0.85);
+    for (var d = 0.0; d < metric.length; d += 26) {
+      final start = metric.getTangentForOffset(d);
+      final end = metric.getTangentForOffset(math.min(d + 12, metric.length));
+      if (start == null || end == null) continue;
+      canvas.drawLine(start.position, end.position, dash);
+    }
+
+    // The marker sits where the log has reached.
+    final at = metric.getTangentForOffset(metric.length * progress);
+    if (at != null) {
+      canvas.drawCircle(
+        at.position,
+        9,
+        Paint()..color = marker,
+      );
+      canvas.drawCircle(
+        at.position,
+        16,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = marker.withValues(alpha: 0.35),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RoutePainter old) =>
+      old.progress != progress || old.marker != marker;
+}
+
+/// A country's rate bands as one bar: the width of each band is how far it
+/// runs, and the label is the rate. It answers "how is this rate applied"
+/// faster than a paragraph.
+class TierBar extends StatelessWidget {
+  const TierBar({
+    super.key,
+    required this.tiers,
+    required this.unitLabel,
+    required this.currency,
+    required this.hasRate,
+  });
+
+  final List<Tier> tiers;
+  final String unitLabel;
+  final String currency;
+  final bool hasRate;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final s = Theme.of(context).textTheme;
+    if (!hasRate || tiers.isEmpty) {
+      return Container(
+        height: 44,
+        decoration: BoxDecoration(
+          color: p.amberSoft,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        alignment: Alignment.center,
+        child: Text(unitLabel, style: s.bodySmall?.copyWith(color: p.amber)),
+      );
+    }
+    final capped = tiers.where((t) => t.upTo != null).toList();
+    return SizedBox(
+      height: 46,
+      child: Row(
+        children: [
+          for (var i = 0; i < tiers.length; i++)
+            Expanded(
+              flex: capped.isEmpty ? 1 : (i == 0 ? 6 : 4),
+              child: Container(
+                margin: EdgeInsetsDirectional.only(end: i == tiers.length - 1 ? 0 : 6),
+                decoration: BoxDecoration(
+                  color: i == 0 ? p.routeSoft : p.cardDeep,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  '${_rate(tiers[i].rate)} $currency',
+                  style: s.labelLarge?.copyWith(
+                    color: i == 0 ? p.route : p.inkSoft,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  static String _rate(double rate) {
+    final cents = rate * 100;
+    return cents % 1 == 0 ? cents.toStringAsFixed(0) : cents.toStringAsFixed(1);
+  }
+}
+
+/// Seven bars: the last week of driving. Height is the day's distance, so the
+/// shape of the week is visible at a glance.
+class WeekBars extends StatelessWidget {
+  const WeekBars({super.key, required this.values, required this.today});
+  final List<double> values;
+  final int today;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final peak = values.fold<double>(0, math.max);
+    return SizedBox(
+      height: 64,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (var i = 0; i < values.length; i++)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: Container(
+                  height: peak == 0 ? 4 : 6 + (values[i] / peak) * 54,
+                  decoration: BoxDecoration(
+                    color: i == today ? p.route : p.routeSoft,
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

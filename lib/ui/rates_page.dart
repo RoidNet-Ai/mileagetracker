@@ -5,7 +5,9 @@ import '../core/l10n/strings.dart';
 import '../core/theme/app_theme.dart';
 import '../data/models.dart';
 import '../rates/rate_data.dart';
+import '../core/util/money.dart';
 import '../rates/sources.dart';
+import 'artwork.dart';
 import 'widgets.dart';
 
 class RatesPage extends StatelessWidget {
@@ -75,25 +77,32 @@ class _CountryCard extends StatelessWidget {
                 ),
                 if (country.hasPerUnitRate && business != null)
                   Text(
-                    '${business.rate.toStringAsFixed(business.rate < 1 ? 3 : 2)} '
-                    '${country.currency}',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          color: p.route,
-                          fontWeight: FontWeight.w700,
-                        ),
+                    Money.rate(business.rate, country.currency),
+                    style: TextStyle(
+                      fontFamily: AppType.displayFamily(false),
+                      fontSize: 24,
+                      fontWeight: AppType.displayWeight(false),
+                      color: p.route,
+                    ),
                   )
                 else
                   Pill(text: s.t('noRate'), tone: PillTone.amber),
               ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             Text(
-              country.hasPerUnitRate && business != null
-                  ? '${s.t('perMile') == s.t('perMile') ? '' : ''}'
-                      '${country.unit == RateUnit.mile ? s.t('perMile') : s.t('perKm')}'
-                      '  ·  ${s.t('authority')}: ${country.authority}'
-                  : '${s.t('authority')}: ${country.authority}',
+              country.hasPerUnitRate
+                  ? '${country.unit == RateUnit.mile ? s.t('perMile') : s.t('perKm')}'
+                      '  ·  ${country.authority}'
+                  : country.authority,
               style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 10),
+            TierBar(
+              tiers: business == null ? const [] : period!.rates[Purpose.business]!,
+              unitLabel: s.t('noRate'),
+              currency: country.currency,
+              hasRate: country.hasPerUnitRate && business != null,
             ),
           ],
         ),

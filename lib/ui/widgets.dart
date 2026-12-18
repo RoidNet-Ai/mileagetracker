@@ -120,10 +120,9 @@ class Figure extends StatelessWidget {
         Text(
           value,
           style: TextStyle(
-            fontFamily: AppType.display,
-            fontFamilyFallback: AppType.fallbackFor(false),
+            fontFamily: AppType.displayFamily(false),
             fontSize: size,
-            fontWeight: FontWeight.w700,
+            fontWeight: AppType.displayWeight(false),
             height: 1.1,
             color: color ?? p.ink,
           ),

@@ -66,15 +66,23 @@ class AppPalette {
       Theme.of(context).brightness == Brightness.dark ? dark : light;
 }
 
+/// One family per script, and no second Arabic face anywhere: Arabic is
+/// Almarai at every weight, headings included, and a heading that needs weight
+/// uses a heavier Almarai. Latin text is Noto Sans, where the display sizes
+/// carry the contrast instead of a second typeface.
 class AppType {
-  static const String display = 'Amiri';
   static const String sansEn = 'Noto Sans';
   static const String sansAr = 'Almarai';
 
   static String bodyFamily(bool arabic) => arabic ? sansAr : sansEn;
 
-  static List<String> fallbackFor(bool arabic) =>
-      arabic ? const [sansEn] : const [sansAr];
+  /// The family a heading is set in.
+  static String displayFamily(bool arabic) => bodyFamily(arabic);
+
+  static FontWeight displayWeight(bool arabic) =>
+      arabic ? FontWeight.w800 : FontWeight.w700;
+
+  static List<String> fallbackFor(bool arabic) => const [];
 }
 
 class AppTheme {
@@ -153,28 +161,28 @@ class AppTheme {
         centerTitle: false,
         iconTheme: IconThemeData(color: p.ink),
         titleTextStyle: TextStyle(
-          fontFamily: AppType.display,
+          fontFamily: AppType.displayFamily(arabic),
           fontFamilyFallback: fallback,
+          fontWeight: AppType.displayWeight(arabic),
           fontSize: 22,
-          fontWeight: FontWeight.w700,
           color: p.ink,
         ),
       ),
       textTheme: TextTheme(
         displayLarge: TextStyle(
-          fontFamily: AppType.display,
+          fontFamily: AppType.displayFamily(arabic),
           fontFamilyFallback: fallback,
           fontSize: 40,
           height: 1.1,
-          fontWeight: FontWeight.w700,
+          fontWeight: AppType.displayWeight(arabic),
           color: p.ink,
         ),
         headlineMedium: TextStyle(
-          fontFamily: AppType.display,
+          fontFamily: AppType.displayFamily(arabic),
           fontFamilyFallback: fallback,
           fontSize: 26,
           height: 1.18,
-          fontWeight: FontWeight.w700,
+          fontWeight: AppType.displayWeight(arabic),
           color: p.ink,
         ),
         titleLarge: t(20, weight: FontWeight.w700, height: 1.25),
