@@ -31,7 +31,7 @@ class RouteHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
     return SizedBox(
-      height: 196,
+      height: 250,
       child: TweenAnimationBuilder<double>(
         tween: Tween<double>(begin: 0, end: progress.clamp(0.0, 1.0)),
         duration: Motion.of(context, Motion.travel),
@@ -44,7 +44,7 @@ class RouteHero extends StatelessWidget {
             progress: travelled,
           ),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
+          padding: const EdgeInsets.fromLTRB(24, 22, 24, 0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.start,
@@ -52,15 +52,20 @@ class RouteHero extends StatelessWidget {
               Text(
                 headline,
                 style: TextStyle(
-                  fontFamily: AppType.displayFamily(false),
-                  fontSize: 38,
-                  height: 1.05,
-                  fontWeight: AppType.displayWeight(false),
+                  fontFamily: AppType.displayFamily(
+                    Localizations.localeOf(context).languageCode == 'ar',
+                  ),
+                  fontSize: 52,
+                  height: 1.02,
+                  fontWeight: AppType.displayWeight(
+                    Localizations.localeOf(context).languageCode == 'ar',
+                  ),
                   color: p.ink,
+                  letterSpacing: -0.5,
                 ),
               ),
-              const SizedBox(height: 6),
-              Text(caption, style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 8),
+              Text(caption, style: Theme.of(context).textTheme.bodyMedium),
             ],
           ),
           ),
@@ -92,14 +97,14 @@ class _RoutePainter extends CustomPainter {
       ..color = line.withValues(alpha: 0.7);
 
     final path = Path()
-      ..moveTo(-20, size.height * 0.84)
+      ..moveTo(-20, size.height * 0.78)
       ..cubicTo(
         size.width * 0.26,
-        size.height * 0.60,
+        size.height * 0.54,
         size.width * 0.58,
-        size.height * 1.02,
+        size.height * 0.96,
         size.width + 24,
-        size.height * 0.76,
+        size.height * 0.70,
       );
 
     canvas.drawPath(path, base);

@@ -119,10 +119,13 @@ class _HomePageState extends State<HomePage> {
     final todayKm = c.distanceKmOf(todayTrips);
     final todayTotals = c.totalsByCurrency(todayTrips);
 
+    // The hero runs edge to edge; everything else keeps the page margin.
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
+      padding: EdgeInsets.zero,
       children: [
-        Row(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+          child: Row(
           children: [
             Flexible(
               child: Pill(text: vehicle.name, tone: PillTone.route),
@@ -138,6 +141,7 @@ class _HomePageState extends State<HomePage> {
               icon: Icon(Icons.swap_horiz, color: p.inkSoft),
             ),
           ],
+          ),
         ),
         RouteHero(
           headline: headline,
@@ -145,7 +149,12 @@ class _HomePageState extends State<HomePage> {
           progress: _yearProgress(yearKm, vehicle.countryCode),
           running: running != null,
         ),
-        const SizedBox(height: 20),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+        const SizedBox(height: 4),
         AnimatedSwitcher(
           duration: Motion.of(context, Motion.quick),
           switchInCurve: Curves.easeOutCubic,
@@ -216,6 +225,10 @@ class _HomePageState extends State<HomePage> {
         ),
         const SizedBox(height: 14),
         _recent(context, c, s),
+        const SizedBox(height: 24),
+            ],
+          ),
+        ),
       ],
     );
   }
