@@ -37,7 +37,7 @@ class SettingsPage extends StatelessWidget {
                 'de': 'Deutsch',
               }.entries)
                 _ChoiceRow(
-                  label: entry.value ?? s.t('unitsAuto'),
+                  label: entry.value ?? s.t('followPhone'),
                   selected: c.settings.language == entry.key,
                   onTap: () => c.saveSettings(c.settings.copyWith(language: entry.key)),
                 ),

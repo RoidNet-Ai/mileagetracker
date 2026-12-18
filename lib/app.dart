@@ -1,18 +1,27 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'dart:async';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
 import 'core/config/app_config.dart';
 import 'core/l10n/strings.dart';
 import 'core/theme/app_theme.dart';
 import 'data/providers.dart';
 import 'ui/home_page.dart';
+import 'ui/intro.dart';
 import 'ui/rates_page.dart';
 import 'ui/reports_page.dart';
 import 'ui/settings_page.dart';
 import 'ui/trips_page.dart';
 
 class MileageApp extends StatefulWidget {
-  const MileageApp({super.key, required this.controller});
+  const MileageApp({super.key, required this.controller, this.showIntro = false});
   final AppController controller;
+
+  /// True only on the very first run: main reads the flag before the first
+  /// frame, so a test or a returning user never sees the intro.
+  final bool showIntro;
 
   @override
   State<MileageApp> createState() => _MileageAppState();
@@ -21,6 +30,7 @@ class MileageApp extends StatefulWidget {
 class _MileageAppState extends State<MileageApp>
     with WidgetsBindingObserver {
   bool _resumed = true;
+  late bool _intro = widget.showIntro;
 
   @override
   void initState() {
@@ -64,13 +74,26 @@ class _MileageAppState extends State<MileageApp>
             // The plural list also declares the Cupertino delegate, without
             // which every locale but English warns at startup.
             localizationsDelegates: GlobalMaterialLocalizations.delegates,
-            home: const RootShell(),
+            home: _intro
+                ? IntroPages(
+                    onDone: () {
+                      setState(() => _intro = false);
+                      unawaited(_rememberIntroSeen());
+                    },
+                  )
+                : const RootShell(),
           ),
           );
         },
       ),
     );
   }
+}
+
+/// The intro is shown once. The flag is written when it is finished or skipped.
+Future<void> _rememberIntroSeen() async {
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.setBool('intro_seen', true);
 }
 
 class RootShell extends StatefulWidget {
