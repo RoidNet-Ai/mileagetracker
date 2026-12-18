@@ -145,10 +145,12 @@ class ReportBuilder {
     final direction = arabic ? pw.TextDirection.rtl : pw.TextDirection.ltr;
 
     // A line of the page that mixes Arabic words with Latin dates or
-    // amounts. Each run keeps its own direction, because the pdf engine's
-    // own bidi turns "2026-12-01" into "01-12-2026" inside an Arabic
-    // sentence, and it lays row children out left to right whatever the page
-    // direction, so an Arabic line's runs are handed over in reverse.
+    // amounts. Each run keeps its own direction, because the pdf engine's own
+    // bidi turns "2026-12-01" into "01-12-2026" inside an Arabic sentence.
+    // The runs go in in reading order: a row on a right-to-left page lays its
+    // children out from the right, so nothing here is reversed by hand. A
+    // Latin run that carries an Arabic word is split, or the word comes out
+    // back to front inside it.
     List<pw.Widget> runs(
       List<(String, bool)> parts, {
       double size = 9,
@@ -167,7 +169,7 @@ class ReportBuilder {
             textDirection: ltr ? pw.TextDirection.ltr : direction,
           ),
       ];
-      return arabic ? children.reversed.toList() : children;
+      return children;
     }
 
     final range = _isoRange(from, to);
@@ -205,7 +207,8 @@ class ReportBuilder {
               [
                 (f.trips(trips.length), false),
                 ('  ·  ', false),
-                ('${Money.number(km, f.code)} ${f.t('km')}', true),
+                ('${Money.number(km, f.code)} ', true),
+                (f.t('km'), false),
                 ('  ·  ', false),
                 (
                   totals.entries
