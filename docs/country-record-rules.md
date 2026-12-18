@@ -5,7 +5,9 @@ added unless the authority of that country says it. Each row carries the
 document, the date it was read, and the address. Rows are filled only from the
 authority's own page, never from an accountant's summary.
 
-Read on 2026-12-18.
+Read on 2026-12-18. Where a page returned nothing to a plain fetcher it was
+opened in a browser the same day and read there; the row does not change
+because the route did.
 
 ## Record retention
 
@@ -13,21 +15,26 @@ Read on 2026-12-18.
 | --- | --- | --- | --- |
 | United States | Internal Revenue Service | 3 years from filing; 6 years where income is under-reported by more than 25%; indefinitely if no return was filed or the return was fraudulent | https://www.irs.gov/businesses/small-businesses-self-employed/how-long-should-i-keep-records (page updated 30 June 2026) |
 | United Kingdom | HM Revenue & Customs | At least 5 years after the 31 January submission deadline of the tax year; 15 months after filing where the return is more than 4 years late | https://www.gov.uk/self-employed-records/how-long-to-keep-your-records |
-| Canada | Canada Revenue Agency | Six years from the end of the last tax year the records relate to; six years from filing if the return was late; longer where an objection or appeal is open | https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/keeping-records/where-keep-your-records-long-request-permission-destroy-them-early.html |
+| Canada | Canada Revenue Agency | Six years from the end of the last tax year the records relate to; six years from filing if the return was late; longer where an objection or appeal is open. A logbook kept for a full 12-month period must be kept six years from the end of the tax year for which it is last used | https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/keeping-records/where-keep-your-records-long-request-permission-destroy-them-early.html and https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/sole-proprietorships-partnerships/business-expenses/motor-vehicle-expenses/motor-vehicle-records.html (page dated 31 August 2026) |
 | Australia | Australian Taxation Office | 5 years from the date the tax return is lodged; different periods apply to some decline-in-value claims | https://www.ato.gov.au/individuals-and-families/income-deductions-offsets-and-records/records-you-need-to-keep (last updated 8 June 2026) |
-| Germany | Bundesministerium der Finanzen | Not read yet: the Abgabenordnung page at gesetze-im-internet.de returns no text to a fetcher | not yet read |
-| Turkey | Gelir İdaresi Başkanlığı | Not read yet: the consolidated law page returned nothing, and the PDF export stopped before article 253 | not yet read |
+| Germany | Abgabenordnung (AO), the federal fiscal code, read on the Federal Ministry of Justice portal | Ten years for books and records (Bücher und Aufzeichnungen); eight years for booking vouchers (Buchungsbelege); six years for the remaining documents. The period begins at the end of the calendar year in which the last entry was made or the document arose, and it does not end while the records matter for a tax whose assessment period is still open | https://www.gesetze-im-internet.de/ao_1977/__147.html (§ 147(3) and (4)) |
+| Turkey | Vergi Usul Kanunu 213, the tax procedure code, read on the Presidency's legislation portal | Five years, beginning with the calendar year that follows the year the books and documents relate to. A taxpayer who is not required to keep books keeps invoices, expense slips and producer receipts for five years from the year after the date they were issued | https://www.mevzuat.gov.tr/MevzuatMetin/1.4.213.htm (Madde 253 and 254) |
+
+Germany: the statute sorts documents into those three classes and does not name
+a mileage log. The app places a mileage log in the first class, as a record
+(Aufzeichnung); that placement is the app's reading of the statute's own
+categories, not a sentence in it, and it is the longer of the periods.
 
 ## What the log itself must contain
 
 | Country | Requirement | Source |
 | --- | --- | --- |
 | Australia | A logbook covering at least 12 continuous weeks, broadly representative of the travel, recording for every work-related journey the reason and purpose, the destination, the odometer reading at the start and at the end, and the total kilometres; plus odometer readings at the start and end of the logbook period. Each journey is entered at the end of the journey or as soon as possible after it. | https://www.ato.gov.au/individuals-and-families/income-deductions-offsets-and-records/deductions-you-can-claim/work-related-deductions/cars-transport-and-travel/motor-vehicle-and-car-expenses/expenses-for-a-car-you-own-or-lease/logbook-method (last updated 12 June 2026) |
+| Canada | An accurate logbook of business travel kept for the whole year, showing for each business trip the date, the destination, the purpose and the number of kilometres driven. The odometer reading of each vehicle at the start and at the end of the fiscal period, and the dates and odometer readings when a vehicle is bought, sold or traded during the period. A full logbook for one complete year may set a base year, after which a three-month sample is accepted while use stays within 10% of the base year. Expenses are deductible only where they are reasonable and receipts support them. | https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/sole-proprietorships-partnerships/business-expenses/motor-vehicle-expenses/motor-vehicle-records.html (page dated 31 August 2026) |
 | United States | Partly read. The IRS requires supporting documents for an expense to identify the payee, the amount paid, proof of payment, the date incurred and a description showing it was a business expense; a combination of documents may be needed to substantiate all the elements. Transportation expenses must be substantiated under Publication 463, whose element list (amount, time, place, business purpose) has not been read in this pass. | https://www.irs.gov/businesses/small-businesses-self-employed/what-kind-of-records-should-i-keep (page last reviewed 3 August 2026) |
-| United Kingdom | Not read yet: the record HMRC expects for simplified mileage has not been read in this pass | not yet read |
-| Canada | Not read yet | not yet read |
-| Germany | Not read yet: the Fahrtenbuch content rules have not been read in this pass | not yet read |
-| Turkey | Not read yet | not yet read |
+| United Kingdom | HMRC requires records of all sales and income and of all business expenses, accurate, and identifying the business transactions; the guide does not prescribe a per-journey mileage log or its fields | https://www.gov.uk/self-employed-records/what-records-to-keep |
+| Germany | Where a vehicle is used privately as well as for business, the private share may be assessed at the costs attributable to the private trips only where the total cost of the vehicle is shown by receipts and the ratio of private to other trips is shown by an ordnungsgemäßes Fahrtenbuch, a proper logbook. The statute states the requirement and does not list what the logbook must contain; this pass did not find that list on a page of the authority, so the app claims nothing about the logbook's form | https://www.gesetze-im-internet.de/estg/__6.html (§ 6(1) no. 4, sentence 3) |
+| Turkey | Records kept under the code for dealings with third parties must be documented (Madde 227). Retention is set by Madde 253 and 254. The code does not prescribe a per-journey mileage log or the fields it would carry | https://www.mevzuat.gov.tr/MevzuatMetin/1.4.213.htm (Madde 227, 253, 254) |
 
 Australia also settles the format question, which matters for the odometer
 photo: the ATO accepts records in paper or electronic form, including photos of
@@ -37,16 +44,20 @@ the reading itself, and it is kept beside the number.
 
 ## What this already means for the app
 
-Australia's requirement is checkable against the trip record as built, and it
-names two fields the trip form does not show today:
+Two authorities ask for the same two fields, and the trip form shows neither:
 
-- **Destination** and **reason for the journey**. The data model already carries
-  a from and a to address, and a note, but the stop sheet asks for neither
-  destination nor reason: it asks for a purpose, a category and a client. The
-  category is a business label, not the journey's reason. A driver in Australia
-  would have to put the destination in the note field to satisfy the ATO.
+- **Destination** and **reason for the journey**. Australia asks for both on
+  every journey, and Canada asks for the destination and the purpose. The data
+  model carries a from and a to address and a note, but the stop sheet asks for
+  a purpose, a category and a client. The category is a business label, not the
+  journey's reason. A driver in either country would have to put the
+  destination in the note field to satisfy the authority.
 - **Journey entry at the end of the journey, or as soon as possible after it.**
   The app does this by design: the stop sheet opens the moment the trip ends.
+- **Odometer at the start and the end of the fiscal period.** Canada asks for
+  it for each vehicle. The app records a reading per trip, so the first and
+  last reading of a period are in the data; whether the report prints them as
+  the period's opening and closing reading is a decision still open.
 
 This is a real, sourced gap and it is queued rather than fixed silently.
 
@@ -68,3 +79,5 @@ This is a real, sourced gap and it is queued rather than fixed silently.
    the address.
 3. If the page cannot be read, the row stays empty and the app ships nothing for
    it. An empty row is a finding, not a gap to fill with a guess.
+4. A page that refuses a plain fetcher is opened in a browser before the row is
+   called unread. A refusal to a fetcher is not the absence of a source.
