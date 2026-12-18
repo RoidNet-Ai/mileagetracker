@@ -7,6 +7,7 @@ import 'package:mileagetracker/app.dart';
 import 'package:mileagetracker/data/models.dart';
 import 'package:mileagetracker/data/providers.dart';
 import 'package:mileagetracker/data/store.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Walks the app the way a first-time user meets it: a cold store with no
 /// vehicle, the three intro pages, adding a vehicle, recording a trip, the
@@ -48,6 +49,7 @@ void main() {
   setUpAll(_loadFonts);
 
   setUp(() async {
+    SharedPreferences.setMockInitialValues({});
     dir = await Directory.systemTemp.createTemp('mileage_walk');
     final store = await AppStore.open(dir);
     // A cold install: no vehicle, no trip, nothing chosen yet.
@@ -81,72 +83,88 @@ void main() {
     await tester.pumpWidget(
       MileageApp(controller: controller, showIntro: true),
     );
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
     await shot(tester, 'w01_intro_1');
 
     await tester.tap(find.text('Next'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
     await shot(tester, 'w02_intro_2');
 
     await tester.tap(find.text('Next'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
     await shot(tester, 'w03_intro_3');
 
     await tester.tap(find.text('Start logging'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
     await shot(tester, 'w04_home_no_vehicle');
 
     // The empty Drive tab has to be able to fix itself.
     expect(find.text('Add a vehicle'), findsWidgets);
     await tester.tap(find.widgetWithText(FilledButton, 'Add a vehicle').first);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
     await shot(tester, 'w05_add_vehicle');
 
     await tester.enterText(find.byType(TextField).at(0), 'Transit Van');
     await tester.tap(find.widgetWithText(FilledButton, 'Save'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
     expect(controller.vehicles.length, 1);
     await shot(tester, 'w06_home_vehicle');
 
     await tester.tap(find.text('Start a trip').last);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
     expect(controller.trips.first.running, isTrue);
     await shot(tester, 'w07_trip_running');
 
     await tester.tap(find.text('End the trip').last);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
     await shot(tester, 'w08_save_sheet');
 
     // Odometer first, distance second.
     await tester.enterText(find.byType(TextField).at(1), '18.4');
     await tester.tap(find.widgetWithText(FilledButton, 'Save'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
     expect(controller.trips.first.running, isFalse);
     await shot(tester, 'w09_trip_saved');
 
     await tester.tap(find.text('Reports').last);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
     await shot(tester, 'w10_reports_en');
 
     await tester.tap(find.text('Settings').last);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('العربية'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
     expect(controller.settings.language, 'ar');
     await shot(tester, 'w11_settings_ar');
 
     await tester.tap(find.text('القيادة').last);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
     await shot(tester, 'w12_home_ar');
 
     await tester.tap(find.text('التقارير').last);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
     await shot(tester, 'w13_reports_ar');
 
     await tester.tap(find.text('الإعدادات').last);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('English'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
     expect(controller.settings.language, 'en');
     await shot(tester, 'w14_settings_en_again');
 

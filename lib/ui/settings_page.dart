@@ -5,7 +5,6 @@ import '../core/config/app_config.dart';
 import '../core/l10n/bidi.dart';
 import '../core/l10n/strings.dart';
 import '../core/theme/app_theme.dart';
-import '../data/models.dart';
 import '../data/providers.dart';
 import '../rates/rate_data.dart';
 import 'paywall.dart';
@@ -97,7 +96,7 @@ class SettingsPage extends StatelessWidget {
                       openPaywall(context);
                       return;
                     }
-                    showAddVehicleDialog(context, c, s);
+                    _addVehicle(context, c, s);
                   },
                   icon: const Icon(Icons.add),
                   label: Text(s.t('newVehicle')),
@@ -168,6 +167,10 @@ class SettingsPage extends StatelessWidget {
       ],
     );
   }
+
+  Future<void> _addVehicle(BuildContext context, AppController c, Strings s) =>
+      showAddVehicleDialog(context, c, s);
+}
 
 /// One choice in a list: the label, and a check when it is the chosen one.
 class _ChoiceRow extends StatelessWidget {
