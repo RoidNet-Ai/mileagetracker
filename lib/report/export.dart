@@ -135,7 +135,7 @@ class ReportBuilder {
             : 'assets/fonts/noto/NotoSans-Regular.ttf',
       ),
     );
-    final bold = pw.Font.ttf(
+    final boldFont = pw.Font.ttf(
       await rootBundle.load(
         arabic
             ? 'assets/fonts/almarai/Almarai-Bold.ttf'
@@ -144,6 +144,33 @@ class ReportBuilder {
     );
     final direction = arabic ? pw.TextDirection.rtl : pw.TextDirection.ltr;
 
+    // A line of the page that mixes Arabic words with Latin dates or
+    // amounts. Each run keeps its own direction, because the pdf engine's
+    // own bidi turns "2026-12-01" into "01-12-2026" inside an Arabic
+    // sentence, and it lays row children out left to right whatever the page
+    // direction, so an Arabic line's runs are handed over in reverse.
+    List<pw.Widget> runs(
+      List<(String, bool)> parts, {
+      double size = 9,
+      PdfColor color = PdfColors.black,
+      bool bold = false,
+    }) {
+      final children = [
+        for (final (text, ltr) in parts)
+          pw.Text(
+            text,
+            style: pw.TextStyle(
+              font: bold ? boldFont : regular,
+              fontSize: size,
+              color: color,
+            ),
+            textDirection: ltr ? pw.TextDirection.ltr : direction,
+          ),
+      ];
+      return arabic ? children.reversed.toList() : children;
+    }
+
+    final range = _isoRange(from, to);
     final doc = pw.Document();
     final totals = controller.totalsByCurrency(trips);
     final km = controller.distanceKmOf(trips);
@@ -153,26 +180,43 @@ class ReportBuilder {
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(32),
         textDirection: direction,
-        theme: pw.ThemeData.withFont(base: regular, bold: bold),
+        theme: pw.ThemeData.withFont(base: regular, bold: boldFont),
         header: (context) => pw.Container(
           alignment: arabic ? pw.Alignment.centerRight : pw.Alignment.centerLeft,
           margin: const pw.EdgeInsets.only(bottom: 12),
-          child: pw.Text(
-            '${f.t('mileageLog')}  ${f.range(from, to)}',
-            style: pw.TextStyle(font: bold, fontSize: 11, color: PdfColors.grey700),
+          child: _edge(
+            arabic,
+            runs(
+              [(f.t('mileageLog'), false), ('  $range', true)],
+              size: 11,
+              color: PdfColors.grey700,
+            ),
           ),
         ),
         build: (context) => [
           pw.Text(
             f.t('mileageReport'),
-            style: pw.TextStyle(font: bold, fontSize: 22),
+            style: pw.TextStyle(font: boldFont, fontSize: 22),
           ),
           pw.SizedBox(height: 4),
-          pw.Text(
-            '${f.trips(trips.length)}  ·  '
-            '${Money.number(km, f.code)} ${f.t('km')}  ·  '
-            '${totals.entries.map((e) => _amount(e.value, e.key, f)).join('  ')}',
-            style: const pw.TextStyle(fontSize: 11, color: PdfColors.grey800),
+          _edge(
+            arabic,
+            runs(
+              [
+                (f.trips(trips.length), false),
+                ('  ·  ', false),
+                ('${Money.number(km, f.code)} ${f.t('km')}', true),
+                ('  ·  ', false),
+                (
+                  totals.entries
+                      .map((e) => _amount(e.value, e.key, f))
+                      .join('  ·  '),
+                  true
+                ),
+              ],
+              size: 11,
+              color: PdfColors.grey800,
+            ),
           ),
           if (client != null && client.isNotEmpty)
             pw.Text('${f.t('client')}: $client',
@@ -195,12 +239,12 @@ class ReportBuilder {
               pw.TableRow(
                 decoration: const pw.BoxDecoration(color: PdfColors.grey200),
                 children: _order(arabic, [
-                  _cell(f.t('date'), bold),
-                  _cell(f.t('vehicle'), bold),
-                  _cell(f.t('purpose'), bold),
-                  _cell(f.t('client'), bold),
-                  _cell(f.t('distance'), bold, align: pw.Alignment.centerRight),
-                  _cell(f.t('amount'), bold, align: pw.Alignment.centerRight),
+                  _cell(f.t('date'), boldFont),
+                  _cell(f.t('vehicle'), boldFont),
+                  _cell(f.t('purpose'), boldFont),
+                  _cell(f.t('client'), boldFont),
+                  _cell(f.t('distance'), boldFont, align: pw.Alignment.centerRight),
+                  _cell(f.t('amount'), boldFont, align: pw.Alignment.centerRight),
                 ]),
               ),
               for (final t in trips)
@@ -239,7 +283,7 @@ class ReportBuilder {
             ],
           ),
           pw.SizedBox(height: 18),
-          pw.Text(f.t('rateBasis'), style: pw.TextStyle(font: bold, fontSize: 13)),
+          pw.Text(f.t('rateBasis'), style: pw.TextStyle(font: boldFont, fontSize: 13)),
           pw.SizedBox(height: 6),
           for (final countryCode in _countriesIn(trips))
             pw.Padding(
@@ -249,24 +293,43 @@ class ReportBuilder {
                 children: [
                   pw.Text(
                     '${countryByCode(countryCode).authority} (${countryByCode(countryCode).code})',
-                    style: pw.TextStyle(font: bold, fontSize: 10),
+                    style: pw.TextStyle(font: boldFont, fontSize: 10),
                   ),
                   for (final period in countryByCode(countryCode)
                       .periods
                       .where((p) => _periodUsed(trips, countryCode, p)))
-                    pw.Text(
-                      '${f.range(period.from, period.to)}  ·  '
-                      '${countryByCode(countryCode).authorityUrl}',
-                      style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
+                    _edge(
+                      arabic,
+                      runs(
+                        [
+                          (_isoRange(period.from, period.to ?? period.from), true),
+                          ('  ·  ', true),
+                          (countryByCode(countryCode).authorityUrl, true),
+                        ],
+                        size: 8,
+                        color: PdfColors.grey700,
+                      ),
                     ),
                 ],
               ),
             ),
           pw.SizedBox(height: 10),
           pw.Text(
-            '${f.t('reportNote')} '
-            '${f.t('generatedOn')} ${f.d(DateFormat('yyyy-MM-dd').format(DateTime.now()))}',
+            f.t('reportNote'),
             style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
+            textDirection: direction,
+          ),
+          pw.SizedBox(height: 3),
+          _edge(
+            arabic,
+            runs(
+              [
+                (f.t('generatedOn'), false),
+                (' ${DateFormat('yyyy-MM-dd').format(DateTime.now())}', true),
+              ],
+              size: 8,
+              color: PdfColors.grey700,
+            ),
           ),
         ],
       ),
@@ -293,6 +356,19 @@ class ReportBuilder {
   /// An Arabic page reads from the right, so its first column is the
   /// rightmost one. The pdf table lays its children out left to right
   /// whatever the page direction, so the order is set here.
+  /// A date range as a document writes it: both dates year-month-day with a
+  /// dash between them, so no joining word has to be translated and neither
+  /// date can be reordered by the paragraph direction.
+  static String _isoRange(DateTime from, DateTime to) =>
+      '${DateFormat('yyyy-MM-dd').format(from)}  \u2013  '
+      '${DateFormat('yyyy-MM-dd').format(to)}';
+
+  /// A line of runs, hugging the edge the page reads from.
+  static pw.Widget _edge(bool arabic, List<pw.Widget> children) => pw.Align(
+        alignment: arabic ? pw.Alignment.centerRight : pw.Alignment.centerLeft,
+        child: pw.Row(mainAxisSize: pw.MainAxisSize.min, children: children),
+      );
+
   static List<pw.Widget> _order(bool arabic, List<pw.Widget> cells) =>
       arabic ? cells.reversed.toList() : cells;
 

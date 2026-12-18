@@ -138,6 +138,11 @@ void main() {
 
     await tester.tap(find.text('Settings').last);
     await shot(tester, '06_settings_en');
+
+    // Scrolled to the end, to prove the last row can clear the tab bar.
+    await tester.drag(find.byType(ListView), const Offset(0, -2000));
+    await tester.pump(const Duration(milliseconds: 300));
+    await shot(tester, '14_settings_end_en');
   });
 
   testWidgets('home with a running trip', (tester) async {

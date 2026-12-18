@@ -24,7 +24,7 @@ class SettingsPage extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
       children: [
-        PageHeader(kicker: s.t('about'), title: s.t('tabSettings')),
+        PageHeader(kicker: s.t('settingsKicker'), title: s.t('tabSettings')),
         const SizedBox(height: 16),
         // The whole configuration of a mileage log in one plate: the vehicle
         // the trips belong to, the country whose rates apply to it, the unit
