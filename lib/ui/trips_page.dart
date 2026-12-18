@@ -255,6 +255,8 @@ class _TripEditorSheetState extends State<TripEditorSheet> {
   late final TextEditingController _client =
       TextEditingController(text: widget.trip.client);
   late final TextEditingController _note = TextEditingController(text: widget.trip.note);
+  late final TextEditingController _destination =
+      TextEditingController(text: widget.trip.toAddress);
   late Purpose _purpose = widget.trip.purpose;
   late String _category = widget.trip.categoryId;
 
@@ -263,6 +265,7 @@ class _TripEditorSheetState extends State<TripEditorSheet> {
     _km.dispose();
     _client.dispose();
     _note.dispose();
+    _destination.dispose();
     super.dispose();
   }
 
@@ -328,6 +331,15 @@ class _TripEditorSheetState extends State<TripEditorSheet> {
             ),
             const SizedBox(height: 12),
             TextField(
+              controller: _destination,
+              textCapitalization: TextCapitalization.words,
+              decoration: InputDecoration(
+                labelText: s.t('destination'),
+                hintText: s.t('destinationHint'),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
               controller: _client,
               decoration: InputDecoration(labelText: s.t('client')),
             ),
@@ -335,7 +347,10 @@ class _TripEditorSheetState extends State<TripEditorSheet> {
             TextField(
               controller: _note,
               maxLines: 2,
-              decoration: const InputDecoration(labelText: 'Note'),
+              decoration: InputDecoration(
+                labelText: s.t('reason'),
+                hintText: s.t('reasonHint'),
+              ),
             ),
             const SizedBox(height: 14),
             SectionCard(
@@ -377,6 +392,7 @@ class _TripEditorSheetState extends State<TripEditorSheet> {
                         purpose: _purpose,
                         categoryId: _category,
                         client: _client.text.trim(),
+                        toAddress: _destination.text.trim(),
                         note: _note.text.trim(),
                       ));
                       if (context.mounted) Navigator.of(context).pop();

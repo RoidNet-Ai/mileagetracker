@@ -1,5 +1,3 @@
-import 'package:flutter_localizations/flutter_localizations.dart'
-    hide GlobalMaterialLocalizations, GlobalCupertinoLocalizations;
 import 'package:material_ui/material_ui.dart';
 
 import 'core/config/app_config.dart';
@@ -63,10 +61,9 @@ class _MileageAppState extends State<MileageApp>
             darkTheme: AppTheme.build(Brightness.dark, arabic: language == 'ar'),
             locale: chosen,
             supportedLocales: Strings.supported.map(Locale.new).toList(),
-            localizationsDelegates: const [
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-            ],
+            // The plural list also declares the Cupertino delegate, without
+            // which every locale but English warns at startup.
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
             home: const RootShell(),
           ),
           );

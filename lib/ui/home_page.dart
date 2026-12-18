@@ -154,9 +154,12 @@ class _HomePageState extends State<HomePage> {
               Row(
                 children: [
                   Expanded(
-                    child: Figure(
-                      value: c.distanceText(todayKm, vehicle.countryCode),
-                      label: '${s.t('totalDistance')} ($unit)',
+                    child: EarnedSettle(
+                      trigger: todayTrips.length,
+                      child: Figure(
+                        value: c.distanceText(todayKm, vehicle.countryCode),
+                        label: '${s.t('totalDistance')} ($unit)',
+                      ),
                     ),
                   ),
                   Expanded(
@@ -218,18 +221,21 @@ class _HomePageState extends State<HomePage> {
     final p = AppPalette.of(context);
     return Column(
       children: [
-        FilledButton.icon(
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
           onPressed: () => _start(c),
           icon: const Icon(Icons.play_arrow_rounded, size: 28),
           label: Text(s.t('startTrip')),
           style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(74),
+            minimumSize: const Size(0, 74),
             backgroundColor: p.route,
             textStyle: TextStyle(
               fontFamily: AppType.bodyFamily(s.code == 'ar'),
               fontSize: 19,
               fontWeight: FontWeight.w700,
             ),
+          ),
           ),
         ),
         const SizedBox(height: 12),
@@ -286,12 +292,14 @@ class _HomePageState extends State<HomePage> {
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 14),
-          FilledButton.icon(
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
             onPressed: () => _stop(c, trip),
             icon: const Icon(Icons.stop_rounded),
             label: Text(s.t('stopTrip')),
             style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(64),
+              minimumSize: const Size(0, 64),
               backgroundColor: p.ink,
               textStyle: TextStyle(
                 fontFamily: AppType.bodyFamily(s.code == 'ar'),
@@ -299,6 +307,7 @@ class _HomePageState extends State<HomePage> {
                 fontWeight: FontWeight.w700,
               ),
             ),
+          ),
           ),
         ],
       ),
@@ -332,8 +341,10 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
-/// The sheet that finishes a trip: the end odometer, the purpose, the client,
-/// and a photo of the odometer if the driver wants one on file.
+/// The sheet that finishes a trip. Two fields are always visible, because a
+/// record needs them: the end odometer (or the distance) and the destination,
+/// which is what the ATO asks for beside the reason. Everything else is one tap
+/// away, so stopping a trip is still two taps and a number.
 class SaveTripSheet extends StatefulWidget {
   const SaveTripSheet({super.key, required this.trip});
   final Trip trip;
@@ -345,16 +356,21 @@ class SaveTripSheet extends StatefulWidget {
 class _SaveTripSheetState extends State<SaveTripSheet> {
   final _odometer = TextEditingController();
   final _distance = TextEditingController();
+  final _destination = TextEditingController();
+  final _reason = TextEditingController();
   final _client = TextEditingController();
   Purpose _purpose = Purpose.business;
   String _category = 'otherbusiness';
   String? _photoPath;
   bool _busy = false;
+  bool _details = false;
 
   @override
   void dispose() {
     _odometer.dispose();
     _distance.dispose();
+    _destination.dispose();
+    _reason.dispose();
     _client.dispose();
     super.dispose();
   }
@@ -382,6 +398,8 @@ class _SaveTripSheetState extends State<SaveTripSheet> {
       purpose: _purpose,
       categoryId: _category,
       client: _client.text.trim(),
+      toAddress: _destination.text.trim(),
+      note: _reason.text.trim(),
       photoPath: _photoPath,
       running: false,
     );
@@ -433,10 +451,23 @@ class _SaveTripSheetState extends State<SaveTripSheet> {
                       controller: _distance,
                       keyboardType:
                           const TextInputType.numberWithOptions(decimal: true),
-                      decoration: InputDecoration(labelText: s.t('distance')),
+                      decoration: InputDecoration(
+                        labelText: s.t('distance'),
+                        suffixText:
+                            c.showMiles(vehicle.countryCode) ? s.t('mi') : s.t('km'),
+                      ),
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _destination,
+                textCapitalization: TextCapitalization.words,
+                decoration: InputDecoration(
+                  labelText: s.t('destination'),
+                  hintText: s.t('destinationHint'),
+                ),
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<Purpose>(
@@ -451,46 +482,70 @@ class _SaveTripSheetState extends State<SaveTripSheet> {
                 ],
                 onChanged: (v) => setState(() => _purpose = v ?? Purpose.business),
               ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: _category,
-                decoration: InputDecoration(labelText: s.t('category')),
-                items: [
-                  for (final cat in c.categories)
-                    DropdownMenuItem(
-                      value: cat.id,
-                      child: Text(s.t(cat.nameKey ?? 'catOtherBusiness')),
-                    ),
-                ],
-                onChanged: (v) => setState(() => _category = v ?? 'otherbusiness'),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _client,
-                decoration: InputDecoration(
-                  labelText: s.t('client'),
-                  hintText: s.t('clientHint'),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: () => setState(() => _details = !_details),
+                  icon: Icon(
+                    _details ? Icons.expand_less : Icons.expand_more,
+                    size: 20,
+                  ),
+                  label: Text(_details ? s.t('hideDetails') : s.t('addDetails')),
                 ),
               ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: _busy ? null : _photo,
-                    icon: const Icon(Icons.photo_camera_outlined),
-                    label: Text(
-                      _photoPath == null ? s.t('takePhoto') : s.t('photoSaved'),
-                    ),
+              if (_details) ...[
+                TextField(
+                  controller: _reason,
+                  decoration: InputDecoration(
+                    labelText: s.t('reason'),
+                    hintText: s.t('reasonHint'),
                   ),
-                  const Spacer(),
-                  if (_photoPath != null)
-                    Icon(Icons.check_circle, color: p.earned, size: 20),
-                ],
-              ),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: _category,
+                  decoration: InputDecoration(labelText: s.t('category')),
+                  items: [
+                    for (final cat in c.categories)
+                      DropdownMenuItem(
+                        value: cat.id,
+                        child: Text(s.t(cat.nameKey ?? 'catOtherBusiness')),
+                      ),
+                  ],
+                  onChanged: (v) =>
+                      setState(() => _category = v ?? 'otherbusiness'),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _client,
+                  decoration: InputDecoration(
+                    labelText: s.t('client'),
+                    hintText: s.t('clientHint'),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: _busy ? null : _photo,
+                      icon: const Icon(Icons.photo_camera_outlined),
+                      label: Text(
+                        _photoPath == null ? s.t('takePhoto') : s.t('photoSaved'),
+                      ),
+                    ),
+                    const Spacer(),
+                    if (_photoPath != null)
+                      Icon(Icons.check_circle, color: p.earned, size: 20),
+                  ],
+                ),
+              ],
               const SizedBox(height: 18),
-              FilledButton(
-                onPressed: _busy ? null : () => _save(c),
-                child: Text(s.t('save')),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: _busy ? null : () => _save(c),
+                  child: Text(s.t('save')),
+                ),
               ),
             ],
           ),

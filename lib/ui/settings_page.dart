@@ -77,10 +77,13 @@ class SettingsPage extends StatelessWidget {
                   onTap: () => c.saveSettings(c.settings.copyWith(defaultVehicleId: v.id)),
                 ),
               const SizedBox(height: 6),
-              OutlinedButton.icon(
-                onPressed: () => _addVehicle(context, c, s),
-                icon: const Icon(Icons.add),
-                label: Text(s.t('newVehicle')),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => _addVehicle(context, c, s),
+                  icon: const Icon(Icons.add),
+                  label: Text(s.t('newVehicle')),
+                ),
               ),
             ],
           ),
@@ -101,12 +104,15 @@ class SettingsPage extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const SourcesPage()),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const SourcesPage()),
+                  ),
+                  icon: const Icon(Icons.link),
+                  label: Text(s.t('viewSources')),
                 ),
-                icon: const Icon(Icons.link),
-                label: Text(s.t('viewSources')),
               ),
               const SizedBox(height: 8),
               Text(
