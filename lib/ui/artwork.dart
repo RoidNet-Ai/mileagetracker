@@ -43,6 +43,10 @@ class RouteHero extends StatelessWidget {
             route: p.route,
             marker: running ? p.amber : p.earned,
             progress: travelled,
+            // The year starts at the right in Arabic, so the travelled part of
+            // the road and the marker have to run right to left with it.
+            mirrored:
+                Directionality.of(context) == TextDirection.rtl,
           ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 22, 24, 0),
@@ -82,12 +86,14 @@ class _RoutePainter extends CustomPainter {
     required this.route,
     required this.marker,
     required this.progress,
+    this.mirrored = false,
   });
 
   final Color line;
   final Color route;
   final Color marker;
   final double progress;
+  final bool mirrored;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -118,7 +124,10 @@ class _RoutePainter extends CustomPainter {
 
     // The travelled part of the road, measured along the same path.
     final metric = path.computeMetrics().first;
-    final travelled = metric.extractPath(0, metric.length * progress);
+    final at = mirrored ? 1.0 - progress : progress;
+    final travelled = mirrored
+        ? metric.extractPath(metric.length * at, metric.length)
+        : metric.extractPath(0, metric.length * at);
     canvas.drawPath(
       travelled,
       Paint()
@@ -142,16 +151,16 @@ class _RoutePainter extends CustomPainter {
 
     // The marker sits where the log has reached.
     final markerMetric = curve(20, size.width - 20).computeMetrics().first;
-    final at =
-        markerMetric.getTangentForOffset(markerMetric.length * progress);
-    if (at != null) {
+    final markerAt =
+        markerMetric.getTangentForOffset(markerMetric.length * at);
+    if (markerAt != null) {
       canvas.drawCircle(
-        at.position,
+        markerAt.position,
         9,
         Paint()..color = marker,
       );
       canvas.drawCircle(
-        at.position,
+        markerAt.position,
         16,
         Paint()
           ..style = PaintingStyle.stroke
@@ -163,7 +172,9 @@ class _RoutePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_RoutePainter old) =>
-      old.progress != progress || old.marker != marker;
+      old.progress != progress ||
+      old.marker != marker ||
+      old.mirrored != mirrored;
 }
 
 

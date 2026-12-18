@@ -200,7 +200,7 @@ class _HomePageState extends State<HomePage> {
                             ? todayKm / kmPerMile
                             : todayKm,
                         format: (v) => Money.number(v, s.code),
-                        label: '${s.t('totalDistance')} ($unit)',
+                        label: s.distanceLabel(unit),
                       ),
                     ),
                   ),
