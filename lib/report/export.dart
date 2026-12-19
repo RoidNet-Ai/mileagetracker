@@ -52,10 +52,16 @@ class ReportBuilder {
 
   /// The first odometer reading logged inside the chosen range, and the trip
   /// it belongs to, so the page can say when it was taken.
+  ///
+  /// A journey that falls outside the period its vehicle's meter covers is
+  /// skipped: it cannot set either edge of the range, or the page would print
+  /// a log whose last reading is smaller than its first. The page says when it
+  /// has left one out, so nothing disappears silently.
   Trip? _firstReadingTrip(List<Trip> trips) {
     final ordered = [...trips]..sort((a, b) => a.startAt.compareTo(b.startAt));
     for (final t in ordered) {
-      if (t.startOdometer != null) return t;
+      if (t.startOdometer == null || _outside(t)) continue;
+      return t;
     }
     return null;
   }
@@ -63,10 +69,44 @@ class ReportBuilder {
   Trip? _lastReadingTrip(List<Trip> trips) {
     final ordered = [...trips]..sort((a, b) => a.startAt.compareTo(b.startAt));
     for (final t in ordered.reversed) {
-      if (t.endOdometer != null) return t;
+      if (t.endOdometer == null || _outside(t)) continue;
+      return t;
     }
     return null;
   }
+
+  /// The first and last readings the page may use as the range's edges, taken
+  /// only from journeys that sit inside the period their vehicle's meter
+  /// covers, and how many journeys were left out for that reason.
+  ///
+  /// Public so a test can hold the page to it: an excluded journey must never
+  /// set an edge, or the page prints a log that runs backwards.
+  ({
+    double? first,
+    String firstDate,
+    double? last,
+    String lastDate,
+    int excluded,
+  }) readingEdges(List<Trip> trips, DateTime from, DateTime to) {
+    _reportFrom = from;
+    _reportTo = to;
+    final first = _firstReadingTrip(trips);
+    final last = _lastReadingTrip(trips);
+    return (
+      first: first?.startOdometer,
+      firstDate:
+          first == null ? '-' : DateFormat('yyyy-MM-dd').format(first.startAt),
+      last: last?.endOdometer,
+      lastDate:
+          last == null ? '-' : DateFormat('yyyy-MM-dd').format(last.startAt),
+      excluded: trips.where(_outside).length,
+    );
+  }
+
+  /// Whether any journey in the range carries an odometer reading at all, so
+  /// the edge line still prints when every journey was left out.
+  bool _anyReading(List<Trip> trips) =>
+      trips.any((t) => t.startOdometer != null || t.endOdometer != null);
 
   double? _firstReading(List<Trip> trips) => _firstReadingTrip(trips)?.startOdometer;
 
@@ -352,6 +392,7 @@ class ReportBuilder {
     final missingReadings = boundary.missing;
     final coversCanada = _countriesIn(trips).contains('CA');
     final coversAustralia = _countriesIn(trips).contains('AU');
+    final excludedFromEdges = trips.where(_outside).length;
     final doc = pw.Document();
     final totals = controller.totalsByCurrency(trips);
     final km = controller.distanceKmOf(trips);
@@ -471,7 +512,7 @@ class ReportBuilder {
                 ),
             ],
           ),
-          if (_firstReading(trips) != null || _lastReading(trips) != null) ...[
+          if (_anyReading(trips)) ...[
             pw.SizedBox(height: 14),
             // The odometer readings that actually fall inside the chosen
             // range, with their dates. These are not the readings at the
@@ -494,6 +535,19 @@ class ReportBuilder {
                 color: PdfColors.grey800,
               ),
             ),
+            // On its own line: joined to the two readings it ran past the
+            // right margin on a page with three of them.
+            if (excludedFromEdges > 0) ...[
+              pw.SizedBox(height: 3),
+              _edge(
+                arabic,
+                runs(
+                  [(f.t('outsideNotCounted'), false)],
+                  size: 8.5,
+                  color: PdfColors.grey700,
+                ),
+              ),
+            ],
           ],
           for (final (name, r) in recordedReadings) ...[
             pw.SizedBox(height: 10),

@@ -367,6 +367,41 @@ void main() {
       expect(journeyOutsidePeriod(t, reading), isTrue);
     });
 
+    test('an outside journey is kept out of the period distance too', () {
+      final use = periodUse(
+        trips: [
+          Trip(
+            id: 'in',
+            vehicleId: 'v1',
+            purpose: Purpose.business,
+            categoryId: 'delivery',
+            countryCode: 'AU',
+            startAt: DateTime(2026, 8, 3),
+            startOdometer: 88600,
+            endOdometer: 88630,
+          ),
+          Trip(
+            id: 'out',
+            vehicleId: 'v1',
+            purpose: Purpose.business,
+            categoryId: 'delivery',
+            countryCode: 'AU',
+            startAt: DateTime(2026, 11, 2),
+            startOdometer: 41260,
+            endOdometer: 41290,
+          ),
+        ],
+        countryCode: 'AU',
+        reading: reading,
+      );
+      // 30 km inside the period, not 60: the flagged journey is not counted
+      // into the figures the period prints.
+      expect(use.workKm, 30);
+      expect(use.journeys, 1);
+      expect(use.outsidePeriodJourneys, 1);
+      expect(use.businessUsePct, closeTo(30 / 3750 * 100, 0.001));
+    });
+
     test('the count reaches the period record', () {
       final use = periodUse(
         trips: [
@@ -385,6 +420,91 @@ void main() {
         reading: reading,
       );
       expect(use.outsidePeriodJourneys, 1);
+    });
+  });
+
+  group('the range edges on the page', () {
+    late Directory dir;
+    late AppController controller;
+
+    setUp(() async {
+      dir = await Directory.systemTemp.createTemp('mileage_edges');
+      final store = await AppStore.open(dir);
+      await store.replace(AppData(
+        trips: [
+          for (var i = 0; i < 3; i++)
+            Trip(
+              id: 'in$i',
+              vehicleId: 'v1',
+              purpose: Purpose.business,
+              categoryId: 'delivery',
+              countryCode: 'AU',
+              startAt: DateTime(2026, 8, 3 + i, 8),
+              endAt: DateTime(2026, 8, 3 + i, 9),
+              startOdometer: 88600.0 + i * 40,
+              endOdometer: 88600.0 + i * 40 + 30,
+            ),
+          // A journey from another meter, dated after the period.
+          Trip(
+            id: 'out',
+            vehicleId: 'v1',
+            purpose: Purpose.business,
+            categoryId: 'delivery',
+            countryCode: 'AU',
+            startAt: DateTime(2026, 11, 2, 8),
+            endAt: DateTime(2026, 11, 2, 9),
+            startOdometer: 41260.0,
+            endOdometer: 41290.0,
+          ),
+        ],
+        vehicles: const [
+          Vehicle(id: 'v1', name: 'Hilux', countryCode: 'AU'),
+        ],
+        categories: Category.defaults,
+        settings: const AppSettings(defaultVehicleId: 'v1'),
+        periodReadings: [
+          PeriodReading(
+            id: 'p1',
+            vehicleId: 'v1',
+            start: DateTime(2026, 7, 1),
+            startOdometer: 88410,
+            end: DateTime(2026, 9, 30),
+            endOdometer: 92160,
+          ),
+        ],
+      ));
+      controller = AppController(store);
+    });
+
+    tearDown(() async {
+      if (await dir.exists()) await dir.delete(recursive: true);
+    });
+
+    test('a journey outside the period cannot set either edge', () {
+      final edges = ReportBuilder(controller).readingEdges(
+        controller.trips,
+        DateTime(2026, 7, 1),
+        DateTime(2026, 11, 30),
+      );
+      expect(edges.first, 88600.0);
+      expect(edges.firstDate, '2026-08-03');
+      expect(edges.last, 88710.0);
+      expect(edges.lastDate, '2026-08-05');
+      expect(edges.excluded, 1);
+      // The impossibility the page used to print: a last reading below the
+      // first.
+      expect(edges.last! > edges.first!, isTrue);
+    });
+
+    test('with every journey inside the period nothing is excluded', () {
+      final edges = ReportBuilder(controller).readingEdges(
+        controller.trips.where((t) => t.id != 'out').toList(),
+        DateTime(2026, 7, 1),
+        DateTime(2026, 9, 30),
+      );
+      expect(edges.excluded, 0);
+      expect(edges.first, 88600.0);
+      expect(edges.last, 88710.0);
     });
   });
 }

@@ -99,13 +99,21 @@ PeriodUse periodUse({
 }) {
   final inCountry =
       trips.where((t) => t.countryCode == countryCode).toList(growable: false);
-  final work = inCountry
+  // The period's own figures are the journeys that belong to the period. A
+  // journey the page has just flagged as outside it cannot also be counted
+  // into the period's distance, or the flag and the percentage would disagree.
+  final inside = reading == null
+      ? inCountry
+      : inCountry
+          .where((t) => !journeyOutsidePeriod(t, reading))
+          .toList(growable: false);
+  final work = inside
       .where((t) => AtoLogbook.isWorkJourney(t.purpose))
       .toList(growable: false);
   return PeriodUse(
     journeys: work.length,
     workKm: work.fold<double>(0, (sum, t) => sum + t.effectiveKm),
-    tripKm: inCountry.fold<double>(0, (sum, t) => sum + t.effectiveKm),
+    tripKm: inside.fold<double>(0, (sum, t) => sum + t.effectiveKm),
     meterKm: reading?.distanceKm,
     incompleteJourneys: work.where((t) => !AtoLogbook.isComplete(t)).length,
     outsidePeriodJourneys: reading == null
