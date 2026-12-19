@@ -12,6 +12,7 @@ import '../core/l10n/strings.dart';
 import '../core/util/money.dart';
 import '../data/providers.dart';
 import '../rates/rate_data.dart';
+import 'logbook.dart';
 
 /// A report is a plain file on the phone: nothing is uploaded, nothing needs an
 /// account, and the numbers on it are the numbers the app computed.
@@ -40,6 +41,15 @@ class ReportBuilder {
 
   String _reading(double? value) =>
       value == null ? '-' : Money.number(value, 'en');
+
+  /// A reading for a spreadsheet cell: no thousands separator, so the column
+  /// stays a number a spreadsheet can sort and add, whatever the locale.
+  String _cellReading(double? value) {
+    if (value == null) return '';
+    return value == value.roundToDouble()
+        ? value.toStringAsFixed(0)
+        : value.toStringAsFixed(1);
+  }
 
   /// The first odometer reading logged inside the chosen range, and the trip
   /// it belongs to, so the page can say when it was taken.
@@ -73,10 +83,12 @@ class ReportBuilder {
   /// both read from here, so they cannot disagree about what was recorded.
   ({List<(String, PeriodReading)> recorded, List<String> missing})
       boundaryReadings(List<Trip> trips, DateTime from, DateTime to) {
-    final ids = <String>[];
-    for (final t in trips) {
-      if (!ids.contains(t.vehicleId)) ids.add(t.vehicleId);
-    }
+    // The vehicles in the range, plus the vehicles whose own country asks for
+    // the readings whether or not a trip exists yet.
+    final ids = <String>{
+      for (final t in trips) t.vehicleId,
+      for (final v in periodVehicles(trips)) v.id,
+    }.toList();
     final recorded = <(String, PeriodReading)>[];
     final missing = <String>[];
     for (final id in ids) {
@@ -108,12 +120,29 @@ class ReportBuilder {
     return value;
   }
 
-  Future<File> csv({
+  /// The vehicles a report must carry period records for, chosen by the
+  /// jurisdiction the record belongs to: a Canadian vehicle for the CRA's two
+  /// odometer readings, an Australian one for the ATO logbook period. A trip
+  /// in either country pulls its own vehicle in as well, so a log with no
+  /// trips still has somewhere to record the meter.
+  List<Vehicle> periodVehicles(List<Trip> trips) => periodReadingVehicles(
+        vehicles: controller.vehicles,
+        trips: trips,
+        countries: const {'CA', 'AU'},
+      );
+
+  /// The rows of the spreadsheet: one line per journey, then the period record
+  /// for each vehicle the country rules apply to.
+  ///
+  /// A journey line carries the destination, the reason and the odometer pair,
+  /// because that is what the ATO logbook reads; the period block carries the
+  /// two boundary readings, the work-related distance and the percentage,
+  /// because that is what both the CRA record and the logbook read.
+  List<List<String>> csvRows({
     required List<Trip> trips,
     required DateTime from,
     required DateTime to,
-    String? client,
-  }) async {
+  }) {
     final rows = <List<String>>[
       [
         'Date',
@@ -124,9 +153,13 @@ class ReportBuilder {
         'Purpose',
         'Category',
         'Client',
+        'Destination',
+        'Reason',
         'Distance',
         'Unit',
         'Distance (km)',
+        'Odometer start',
+        'Odometer end',
         'Rate period',
         'Amount',
         'Currency',
@@ -149,9 +182,13 @@ class ReportBuilder {
         t.purpose.name,
         t.categoryId,
         t.client,
+        t.toAddress,
+        t.note,
         _distance(t),
         _unit(t.countryCode),
         t.effectiveKm.toStringAsFixed(1),
+        _cellReading(t.startOdometer),
+        _cellReading(t.endOdometer),
         q.period?.label ?? '',
         q.claimable ? q.amount.toStringAsFixed(2) : '',
         q.claimable ? q.currency : '',
@@ -159,6 +196,53 @@ class ReportBuilder {
         t.note,
       ]);
     }
+
+    for (final v in periodVehicles(trips)) {
+      final reading = controller.periodReadingFor(v.id, from, to);
+      final use = periodUse(
+        trips: trips.where((t) => t.vehicleId == v.id).toList(growable: false),
+        countryCode: v.countryCode,
+        reading: reading,
+      );
+      rows.add(<String>[]);
+      rows.add(['Period record', v.name]);
+      rows.add([
+        'Period start',
+        reading == null ? '' : DateFormat('yyyy-MM-dd').format(reading.start),
+        reading == null ? 'not recorded' : _cellReading(reading.startOdometer),
+      ]);
+      rows.add([
+        'Period end',
+        reading == null ? '' : DateFormat('yyyy-MM-dd').format(reading.end),
+        reading == null ? 'not recorded' : _cellReading(reading.endOdometer),
+      ]);
+      rows.add([
+        'Period distance (km)',
+        use.fromMeter ? use.totalKm.toStringAsFixed(1) : '',
+      ]);
+      rows.add(['Work-related distance (km)', use.workKm.toStringAsFixed(1)]);
+      rows.add([
+        'Business use %',
+        use.totalKm <= 0 ? '' : use.businessUsePct.toStringAsFixed(1),
+      ]);
+      if (v.countryCode == 'AU') {
+        rows.add(['Logbook journeys', '${use.journeys}']);
+        rows.add([
+          'Logbook journeys missing a detail',
+          '${use.incompleteJourneys}',
+        ]);
+      }
+    }
+    return rows;
+  }
+
+  Future<File> csv({
+    required List<Trip> trips,
+    required DateTime from,
+    required DateTime to,
+    String? client,
+  }) async {
+    final rows = csvRows(trips: trips, from: from, to: to);
 
     final buffer = StringBuffer();
     for (final row in rows) {
@@ -450,6 +534,17 @@ class ReportBuilder {
               ),
             ),
           ],
+          // What the period's distance is made of: the part claimed for work
+          // and the share it represents. The CRA record and the ATO logbook
+          // both read those two numbers off the same meter.
+          for (final (pieces, color) in _periodUseLines(
+            f: f,
+            trips: trips,
+            readings: recordedReadings,
+          )) ...[
+            pw.SizedBox(height: 3),
+            _edge(arabic, runs(pieces, size: 9, color: color)),
+          ],
           // A report over Canadian trips says out loud when the boundary
           // readings are missing, rather than letting the range's first and
           // last readings stand in for them.
@@ -570,6 +665,61 @@ class ReportBuilder {
       '${DateFormat('yyyy-MM-dd').format(to)}';
 
   /// A line of runs, hugging the edge the page reads from.
+  /// The work-related distance and the business-use percentage for each
+  /// period record, and, for Australia, the count of journeys the logbook
+  /// still needs a detail for. The lines come back as pieces so the caller can
+  /// draw them with the same run helper the rest of the page uses.
+  List<(List<(String, bool)>, PdfColor)> _periodUseLines({
+    required Strings f,
+    required List<Trip> trips,
+    required List<(String, PeriodReading)> readings,
+  }) {
+    final out = <(List<(String, bool)>, PdfColor)>[];
+    for (final (name, r) in readings) {
+      final country = controller.vehicles
+              .where((v) => v.id == r.vehicleId)
+              .map((v) => v.countryCode)
+              .firstOrNull ??
+          'CA';
+      final use = periodUse(
+        trips: trips.where((t) => t.vehicleId == r.vehicleId).toList(growable: false),
+        countryCode: country,
+        reading: r,
+      );
+      final label = readings.length > 1 && name.isNotEmpty ? '$name  ' : '';
+      out.add((
+        [
+          ('${f.t('workDistance')} ', false),
+          (label, false),
+          ('${_reading(use.workKm)} ', true),
+          (' ${_unitWord(country, f, use.workKm)}', false),
+        ],
+        PdfColors.grey800,
+      ));
+      out.add((
+        [
+          ('${f.t('businessUse')} ', false),
+          (label, false),
+          ('${use.businessUsePct.toStringAsFixed(1)} %', true),
+        ],
+        PdfColors.grey800,
+      ));
+      if (country == 'AU' && use.incompleteJourneys > 0) {
+        out.add((
+          [
+            (
+              f.t('logbookIncomplete',
+                  {'count': '${use.incompleteJourneys}'}),
+              false
+            ),
+          ],
+          PdfColors.grey700,
+        ));
+      }
+    }
+    return out;
+  }
+
   static pw.Widget _edge(bool arabic, List<pw.Widget> children) => pw.Align(
         alignment: arabic ? pw.Alignment.centerRight : pw.Alignment.centerLeft,
         child: pw.Row(mainAxisSize: pw.MainAxisSize.min, children: children),

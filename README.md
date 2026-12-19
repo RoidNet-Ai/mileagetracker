@@ -44,6 +44,59 @@ What the table deliberately gets right, and the reason it exists:
   the rules that do apply (70% of running costs, a 46,000 lira monthly rent cap,
   the depreciation limits) rather than inventing a number to fill a screen.
 
+## Record keeping, per country, with the rule written down
+
+The app tells a driver it follows their country's record-keeping rules, so each
+of those rules is cited in the app and in this file, and each one is either
+implemented or the app says plainly that it is not.
+
+**Australia, ATO logbook method** (`ato_logbook_method`, page last updated
+12 June 2026). The logbook must cover at least 12 continuous weeks and record,
+for every work-related journey: the reason and purpose as well as the
+destination, the odometer reading at the start and end, and the total
+kilometres; and it must record the odometer at the start and end of the logbook
+period and the kilometres travelled in it. What the app does with that:
+
+- the trip sheet asks for the destination and the reason, and a work journey in
+  Australia cannot be saved without them;
+- the odometer at the start and the end of a journey is editable on the trip and
+  is never discarded by a correction;
+- the reports screen takes the logbook period's two odometer readings per
+  vehicle, with their own dates, and prints them with the work-related distance
+  and the business-use percentage;
+- the CSV carries a `Destination`, a `Reason`, an `Odometer start` and an
+  `Odometer end` column, plus a logbook block per vehicle that counts the
+  journeys still missing a detail. A log with holes is reported as a log with
+  holes, not as a compliant one.
+- The cents per kilometre method pays for work-related kilometres only, so the
+  Australian table carries a business rate and nothing else. A medical or moving
+  trip in Australia returns "this country publishes no rate for this purpose"
+  rather than a borrowed one.
+
+**Canada, CRA motor vehicle records.** The record needs the odometer at the
+start and end of the fiscal period for each vehicle, plus the dates and readings
+of any mid-period change. The readings are entered by hand on the reports
+screen, kept per vehicle and period, and printed by both the page and the CSV.
+They are offered for a vehicle registered in Canada whether or not the selected
+range holds a trip: an empty log is exactly when the readings still have to be
+recorded.
+
+**Germany** (`bmf_lsth_2026_overview` and `bmf_lsth_2026_anhang14`, both read
+19 December 2026). Business travel by car is 0.30 euro a kilometre; the commute
+is 0.38 euro from the first kilometre from 1 January 2026 (Anhang 14: "Ab
+01.01.2026 beträgt die Entfernungspauschale zeitlich unbefristet 0,38 € ab dem
+ersten Entfernungskilometer"), and 0.30 to 20 km plus 0.38 beyond for 2024-2026.
+The app says on the rates screen that the commute rate is paid on the one-way
+distance per working day, not on the kilometres driven there and back.
+
+**Turkey** (`gib_332_gvk_teblig`, Resmî Gazete 31.12.2025 sayı 33124 5. mükerrer,
+and the GİB infographic of the 2026 limits, read 19 December 2026). There is no
+per-kilometre rate for a passenger car used in a trade or profession: expenses
+are claimed from receipts with 70% of the running costs deductible (GVK 40/5 and
+68/5), a monthly rent cap of 46,000 lira excluding VAT, 1,200,000 lira of VAT
+and special consumption tax on a purchase, and depreciation bases of 1,380,000
+and 2,600,000 lira. The app ships those limits and no invented rate.
+
 ## Deliberate choices
 
 - The log is one JSON document, written atomically with the previous version

@@ -7,6 +7,7 @@ import '../core/util/money.dart';
 import '../data/models.dart';
 import '../data/providers.dart';
 import '../rates/rate_data.dart';
+import '../report/logbook.dart';
 import 'artwork.dart';
 import 'motion.dart';
 import 'widgets.dart';
@@ -287,8 +288,20 @@ class _TripEditorSheetState extends State<TripEditorSheet> {
   late final TextEditingController _note = TextEditingController(text: widget.trip.note);
   late final TextEditingController _destination =
       TextEditingController(text: widget.trip.toAddress);
+  late final TextEditingController _odoStart =
+      TextEditingController(text: _odoText(widget.trip.startOdometer));
+  late final TextEditingController _odoEnd =
+      TextEditingController(text: _odoText(widget.trip.endOdometer));
   late Purpose _purpose = widget.trip.purpose;
   late String _category = widget.trip.categoryId;
+  String? _error;
+
+  /// A whole reading stays whole; a decimal is kept as the person typed it.
+  static String _odoText(double? v) =>
+      v == null ? '' : (v == v.roundToDouble() ? v.toStringAsFixed(0) : '$v');
+
+  static double? _odoValue(String text) =>
+      double.tryParse(text.replaceAll(' ', '').replaceAll(',', '.'));
 
   @override
   void dispose() {
@@ -296,6 +309,8 @@ class _TripEditorSheetState extends State<TripEditorSheet> {
     _client.dispose();
     _note.dispose();
     _destination.dispose();
+    _odoStart.dispose();
+    _odoEnd.dispose();
     super.dispose();
   }
 
@@ -340,6 +355,39 @@ class _TripEditorSheetState extends State<TripEditorSheet> {
               ),
             ),
             const SizedBox(height: 12),
+            // The ATO logbook asks for the odometer at the start and at the
+            // end of every work journey, so the pair is editable here and is
+            // never thrown away by a correction to another field.
+            TextField(
+              controller: _odoStart,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(
+                labelText: s.t('odometerStart'),
+                suffixText: s.unitFor(
+                  widget.controller.distanceIn(
+                    widget.trip.effectiveKm,
+                    country.code,
+                  ),
+                  miles: widget.controller.showMiles(country.code),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _odoEnd,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(
+                labelText: s.t('odometerEnd'),
+                suffixText: s.unitFor(
+                  widget.controller.distanceIn(
+                    widget.trip.effectiveKm,
+                    country.code,
+                  ),
+                  miles: widget.controller.showMiles(country.code),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
             DropdownButtonFormField<Purpose>(
               initialValue: _purpose,
               isExpanded: true,
@@ -351,7 +399,10 @@ class _TripEditorSheetState extends State<TripEditorSheet> {
                     child: Text(purposeLabel(s, purpose.name)),
                   ),
               ],
-              onChanged: (v) => setState(() => _purpose = v ?? _purpose),
+              onChanged: (v) => setState(() {
+                _purpose = v ?? _purpose;
+                _error = null;
+              }),
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
@@ -410,6 +461,15 @@ class _TripEditorSheetState extends State<TripEditorSheet> {
                 ],
               ),
             ),
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                _error!,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: p.inkSoft,
+                    ),
+              ),
+            ],
             const SizedBox(height: 14),
             Row(
               children: [
@@ -429,15 +489,35 @@ class _TripEditorSheetState extends State<TripEditorSheet> {
                     onPressed: () async {
                       final km = double.tryParse(_km.text.replaceAll(',', '.')) ??
                           widget.trip.distanceKm;
+                      final destination = _destination.text.trim();
+                      final reason = _note.text.trim();
+                      // The ATO logbook is the reason these two are asked
+                      // for, so a work journey in Australia cannot be saved
+                      // without them: a log with a hole in it is not a
+                      // logbook the tax office accepts.
+                      if (widget.trip.countryCode == 'AU' &&
+                          AtoLogbook.isWorkJourney(_purpose)) {
+                        if (destination.isEmpty) {
+                          setState(() => _error = s.t('destinationRequired'));
+                          return;
+                        }
+                        if (reason.isEmpty) {
+                          setState(() => _error = s.t('reasonRequired'));
+                          return;
+                        }
+                      }
+                      final startOdo = _odoValue(_odoStart.text);
+                      final endOdo = _odoValue(_odoEnd.text);
                       await widget.controller.updateTrip(widget.trip.copyWith(
                         distanceKm: km,
-                        startOdometer: null,
-                        endOdometer: null,
+                        startOdometer: startOdo,
+                        endOdometer: endOdo,
+                        clearOdometers: true,
                         purpose: _purpose,
                         categoryId: _category,
                         client: _client.text.trim(),
-                        toAddress: _destination.text.trim(),
-                        note: _note.text.trim(),
+                        toAddress: destination,
+                        note: reason,
                       ));
                       if (context.mounted) Navigator.of(context).pop();
                     },

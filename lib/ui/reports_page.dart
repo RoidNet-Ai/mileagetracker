@@ -10,6 +10,7 @@ import '../core/util/money.dart';
 import '../data/models.dart';
 import '../data/providers.dart';
 import '../report/export.dart';
+import '../report/logbook.dart';
 import 'motion.dart';
 import 'widgets.dart';
 
@@ -156,10 +157,15 @@ class _ReportsPageState extends State<ReportsPage> {
           ),
         ),
         // Canada's tax office asks for the odometer at the start and end of
-        // the fiscal period, which no date filter can produce. The card
-        // appears exactly where that requirement bites: a range with a
-        // Canadian trip in it.
-        if (trips.any((t) => t.countryCode == 'CA')) ...[
+        // the fiscal period, and the Australian logbook asks for the same two
+        // readings over its period. Neither can come from a date filter, and
+        // neither waits for a trip: the card is offered for a vehicle whose
+        // own country needs the record, so an empty log can still enter it.
+        if (periodReadingVehicles(
+          vehicles: c.vehicles,
+          trips: trips,
+          countries: const {'CA', 'AU'},
+        ).isNotEmpty) ...[
           const SizedBox(height: 14),
           _PeriodReadingsCard(
             controller: c,
@@ -506,13 +512,15 @@ class _PeriodReadingsCardState extends State<_PeriodReadingsCard> {
   String? _error;
   bool _saved = false;
 
-  List<Vehicle> get _vehicles {
-    final ids = <String>[];
-    for (final t in widget.trips) {
-      if (!ids.contains(t.vehicleId)) ids.add(t.vehicleId);
-    }
-    return widget.controller.vehicles.where((v) => ids.contains(v.id)).toList();
-  }
+  /// The vehicles this card is for, taken from the jurisdiction they are
+  /// registered in as well as from the trips in the range. A Canadian or
+  /// Australian vehicle needs its readings even when the log is empty, which
+  /// is exactly when the person is about to start recording.
+  List<Vehicle> get _vehicles => periodReadingVehicles(
+        vehicles: widget.controller.vehicles,
+        trips: widget.trips,
+        countries: const {'CA', 'AU'},
+      );
 
   @override
   void initState() {
@@ -620,6 +628,13 @@ class _PeriodReadingsCardState extends State<_PeriodReadingsCard> {
           ),
           const SizedBox(height: 6),
           Text(s.t('fiscalPeriodIntro'), style: Theme.of(context).textTheme.bodySmall),
+          if (vehicles.any((v) => v.id == _vehicleId && v.countryCode == 'AU')) ...[
+            const SizedBox(height: 6),
+            Text(
+              s.t('logbookPeriodNote'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
           const SizedBox(height: 12),
           if (vehicles.length > 1) ...[
             DropdownButtonFormField<String>(

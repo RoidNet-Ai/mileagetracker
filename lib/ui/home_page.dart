@@ -13,6 +13,7 @@ import '../data/models.dart';
 import '../data/providers.dart';
 import '../rates/rate_data.dart';
 import '../rates/rate_engine.dart';
+import '../report/logbook.dart';
 import 'artwork.dart';
 import 'motion.dart';
 import 'trips_page.dart';
@@ -432,6 +433,7 @@ class _SaveTripSheetState extends State<SaveTripSheet> {
   String? _photoPath;
   bool _busy = false;
   bool _details = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -456,7 +458,24 @@ class _SaveTripSheetState extends State<SaveTripSheet> {
   }
 
   Future<void> _save(AppController c) async {
-    setState(() => _busy = true);
+    final s = Strings.of(context);
+    // The ATO logbook needs the destination and the reason for every work
+    // journey, so a work journey in Australia is not saved without them.
+    if (widget.trip.countryCode == 'AU' &&
+        AtoLogbook.isWorkJourney(_purpose)) {
+      if (_destination.text.trim().isEmpty) {
+        setState(() => _error = s.t('destinationRequired'));
+        return;
+      }
+      if (_reason.text.trim().isEmpty) {
+        setState(() => _error = s.t('reasonRequired'));
+        return;
+      }
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     final endOdo = double.tryParse(_odometer.text.replaceAll(',', '.'));
     final typed = double.tryParse(_distance.text.replaceAll(',', '.'));
     final trip = widget.trip.copyWith(
@@ -536,6 +555,9 @@ class _SaveTripSheetState extends State<SaveTripSheet> {
                   labelText: s.t('destination'),
                   hintText: s.t('destinationHint'),
                 ),
+                onChanged: (_) {
+                  if (_error != null) setState(() => _error = null);
+                },
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<Purpose>(
@@ -562,15 +584,23 @@ class _SaveTripSheetState extends State<SaveTripSheet> {
                   label: Text(_details ? s.t('hideDetails') : s.t('addDetails')),
                 ),
               ),
-              if (_details) ...[
+              // The reason is a detail everywhere except Australia, where the
+              // logbook needs it on every work journey, so there it is asked
+              // for without opening anything.
+              if (_details || widget.trip.countryCode == 'AU') ...[
                 TextField(
                   controller: _reason,
                   decoration: InputDecoration(
                     labelText: s.t('reason'),
                     hintText: s.t('reasonHint'),
                   ),
+                  onChanged: (_) {
+                    if (_error != null) setState(() => _error = null);
+                  },
                 ),
                 const SizedBox(height: 12),
+              ],
+              if (_details) ...[
                 DropdownButtonFormField<String>(
                   initialValue: _category,
                   isExpanded: true,
@@ -607,6 +637,16 @@ class _SaveTripSheetState extends State<SaveTripSheet> {
                     if (_photoPath != null)
                       Icon(Icons.check_circle, color: p.earned, size: 20),
                   ],
+                ),
+              ],
+              if (_error != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  _error!,
+                  style: Theme.of(context)
+                      .textTheme
+                      .bodySmall
+                      ?.copyWith(color: p.inkSoft),
                 ),
               ],
               const SizedBox(height: 18),

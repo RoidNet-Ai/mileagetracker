@@ -227,6 +227,7 @@ class Trip {
     String? toAddress,
     bool? running,
     bool clearEnd = false,
+    bool clearOdometers = false,
   }) =>
       Trip(
         id: id,
@@ -236,8 +237,9 @@ class Trip {
         countryCode: countryCode ?? this.countryCode,
         startAt: startAt ?? this.startAt,
         endAt: clearEnd ? null : (endAt ?? this.endAt),
-        startOdometer: startOdometer ?? this.startOdometer,
-        endOdometer: endOdometer ?? this.endOdometer,
+        startOdometer:
+            startOdometer ?? (clearOdometers ? null : this.startOdometer),
+        endOdometer: endOdometer ?? (clearOdometers ? null : this.endOdometer),
         distanceKm: distanceKm ?? this.distanceKm,
         client: client ?? this.client,
         note: note ?? this.note,

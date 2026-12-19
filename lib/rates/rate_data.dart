@@ -158,16 +158,15 @@ const Map<Purpose, List<Tier>> _ca2025 = {
   Purpose.moving: [Tier(upTo: 5000, rate: 0.72), Tier(rate: 0.66)],
 };
 
+/// Australia pays the cents per kilometre rate for work-related kilometres
+/// only. A medical or moving trip is not a work-related car expense there, so
+/// it gets no rate rather than a borrowed one.
 const Map<Purpose, List<Tier>> _au2026 = {
   Purpose.business: [Tier(rate: 0.91)],
-  Purpose.medical: [Tier(rate: 0.91)],
-  Purpose.moving: [Tier(rate: 0.91)],
 };
 
 const Map<Purpose, List<Tier>> _au2024 = {
   Purpose.business: [Tier(rate: 0.88)],
-  Purpose.medical: [Tier(rate: 0.88)],
-  Purpose.moving: [Tier(rate: 0.88)],
 };
 
 const Map<Purpose, List<Tier>> _de2026 = {
@@ -304,6 +303,7 @@ final List<CountryRates> allCountries = [
     notes: const [
       LawNote(key: 'noteAuCap', sourceId: 'ato_cents_per_km'),
       LawNote(key: 'noteAuIncomeYear', sourceId: 'ato_li_2026_19'),
+      LawNote(key: 'noteAuLogbook', sourceId: 'ato_logbook_method'),
     ],
     periods: [
       RatePeriod(
@@ -338,6 +338,7 @@ final List<CountryRates> allCountries = [
     taxYearStartDay: 1,
     notes: const [
       LawNote(key: 'noteDeTwoRates', sourceId: 'bmf_lsth_2026_anhang14'),
+      LawNote(key: 'noteDeOneWay', sourceId: 'bmf_lsth_2026_anhang14'),
       LawNote(key: 'noteDeCeiling', sourceId: 'bmf_lsth_2026_overview'),
     ],
     periods: [
@@ -381,7 +382,9 @@ final List<CountryRates> allCountries = [
     hasPerUnitRate: false,
     notes: const [
       LawNote(key: 'noteTrNoRate', sourceId: 'gvk_40_68'),
-      LawNote(key: 'noteTrSeventy', sourceId: 'gib_332_gvk_teblig'),
+      // The 70% limit is in the statute itself (GVK 40/5 and 68/5); the
+      // tebliğ only restates the money amounts each year.
+      LawNote(key: 'noteTrSeventy', sourceId: 'gvk_40_68'),
       LawNote(key: 'noteTrRent', sourceId: 'gib_332_gvk_teblig'),
       LawNote(key: 'noteTrVat', sourceId: 'gib_332_gvk_teblig'),
     ],

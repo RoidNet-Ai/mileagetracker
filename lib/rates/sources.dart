@@ -35,6 +35,10 @@ class RateSource {
 
 const String _retrieved = '2026-12-18';
 
+/// The documents read again while the country rules were checked, so their
+/// date says when the sentence beside it was last verified against the page.
+const String _readToday = '2026-12-19';
+
 const List<RateSource> allSources = [
   // United States
   RateSource(
@@ -114,9 +118,20 @@ const List<RateSource> allSources = [
     url:
         'https://www.ato.gov.au/individuals-and-families/income-deductions-offsets-and-records/deductions-you-can-claim/work-related-deductions/cars-transport-and-travel/motor-vehicle-and-car-expenses/expenses-for-a-car-you-own-or-lease/cents-per-kilometre-method',
     docRef: 'ATO page, last updated 12 August 2026',
-    retrievedOn: _retrieved,
+    retrievedOn: _readToday,
     establishes:
-        'The rate is 91 cents a kilometre for 2026-27 and 88 cents for 2024-25 and 2025-26, with a maximum of 5,000 work-related kilometres per car per year.',
+        'The rate is 91 cents a kilometre for 2026-27 and 88 cents for 2024-25 and 2025-26, it pays for work-related kilometres only, and the claim stops at 5,000 work-related kilometres per car per year.',
+  ),
+  RateSource(
+    id: 'ato_logbook_method',
+    publisher: 'Australian Taxation Office',
+    title: 'Logbook method',
+    url:
+        'https://www.ato.gov.au/individuals-and-families/income-deductions-offsets-and-records/deductions-you-can-claim/work-related-deductions/cars-transport-and-travel/motor-vehicle-and-car-expenses/expenses-for-a-car-you-own-or-lease/logbook-method',
+    docRef: 'ATO page, last updated 12 June 2026',
+    retrievedOn: _readToday,
+    establishes:
+        'A logbook must cover at least 12 continuous weeks and record, for every work-related journey, the reason and purpose as well as the destination, the odometer reading at the start and end, and the total kilometres; and it must record the odometer at the start and end of the logbook period and the kilometres travelled in it.',
   ),
   RateSource(
     id: 'ato_li_2026_19',
@@ -137,7 +152,7 @@ const List<RateSource> allSources = [
     title: 'Lohnsteuer-Handbuch 2026, Anhang 14: Entfernungspauschalen',
     url: 'https://ao.bundesfinanzministerium.de/lsth/2026/B-Anhaenge/Anhang-14/inhalt.html',
     docRef: 'BMF LStH 2026, Anhang 14, Rz. 6-9',
-    retrievedOn: _retrieved,
+    retrievedOn: _readToday,
     language: 'de',
     establishes:
         'From 1 January 2026 the Entfernungspauschale is 0.38 euro for every kilometre from the first one, without the time limit; for 2024 to 2026 the earlier rule was 0.30 euro to 20 km and 0.38 euro beyond.',
@@ -149,7 +164,7 @@ const List<RateSource> allSources = [
     url:
         'https://ao.bundesfinanzministerium.de/lsth/2026/tabellarische-Uebersicht/Anlage-tabellarische-%C3%9Cbersicht.pdf?__blob=publicationFile&v=5',
     docRef: 'BMF, tabellarische Uebersicht 2026, Reisekosten and Entfernungspauschale rows',
-    retrievedOn: _retrieved,
+    retrievedOn: _readToday,
     language: 'de',
     establishes:
         'Business travel by car is 0.30 euro a kilometre and by another motor vehicle 0.20 euro; the Entfernungspauschale is 0.38 euro a kilometre with a 4,500 euro ceiling where no car is used.',
@@ -163,7 +178,7 @@ const List<RateSource> allSources = [
     url:
         'https://cdn.gib.gov.tr/api/gibportal-file/file/getFileResources?objectKey=arsiv%2Fyardim-kaynaklar%2Finfografikler%2Fpdfs%2Fbin_oto_gid_ve_amor_ver_mat_indirilmesi.pdf',
     docRef: 'Resmî Gazete 31.12.2025, sayı 33124 (5. mükerrer); GİB infographic "Binek otomobillerin giderleri ve amortismanlarının vergi matrahından indirilmesi"',
-    retrievedOn: _retrieved,
+    retrievedOn: _readToday,
     language: 'tr',
     establishes:
         'For 2026: 70% of the running expenses of a passenger car is deductible, monthly rent is deductible up to 46,000 lira excluding VAT, and the depreciation base is capped at 1,380,000 and 2,600,000 lira.',
@@ -174,7 +189,7 @@ const List<RateSource> allSources = [
     title: 'Gelir Vergisi Kanunu, maddeler 40 ve 68',
     url: 'https://www.mevzuat.gov.tr/mevzuat?MevzuatNo=193&MevzuatTur=1&MevzuatTertip=5',
     docRef: '193 sayılı Gelir Vergisi Kanunu, md. 40/1-5 ve 68/1-5',
-    retrievedOn: _retrieved,
+    retrievedOn: _readToday,
     language: 'tr',
     establishes:
         'Vehicle expenses are deductible for commercial and professional earnings only within the limits the law sets for passenger cars.',
