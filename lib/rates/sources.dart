@@ -170,6 +170,51 @@ const List<RateSource> allSources = [
         'Business travel by car is 0.30 euro a kilometre and by another motor vehicle 0.20 euro; the Entfernungspauschale is 0.38 euro a kilometre with a 4,500 euro ceiling where no car is used.',
   ),
 
+  // Record retention, per authority. A mileage log is evidence, so how long it
+  // has to be kept is part of the rule the app claims to follow.
+  RateSource(
+    id: 'irs_record_retention',
+    publisher: 'Internal Revenue Service',
+    title: 'How long should I keep records?',
+    url: 'https://www.irs.gov/businesses/small-businesses-self-employed/how-long-should-i-keep-records',
+    docRef: 'IRS page, "Period of limitations that apply to income tax returns", item 1',
+    retrievedOn: _readToday,
+    establishes:
+        'Records supporting a deduction on a return are kept for 3 years after the return is filed, unless one of the longer periods in items 2 to 7 applies.',
+  ),
+  RateSource(
+    id: 'govuk_record_retention',
+    publisher: 'HM Revenue & Customs (GOV.UK)',
+    title: 'Business records if you are self-employed: how long to keep your records',
+    url: 'https://www.gov.uk/self-employed-records/how-long-to-keep-your-records',
+    docRef: 'GOV.UK guide, "How long to keep your records"',
+    retrievedOn: _readToday,
+    establishes:
+        'Records are kept for at least 5 years after the 31 January submission deadline of the relevant tax year.',
+  ),
+  RateSource(
+    id: 'cra_motor_vehicle_records',
+    publisher: 'Canada Revenue Agency',
+    title: 'Motor vehicle records',
+    url:
+        'https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/sole-proprietorships-partnerships/business-expenses/motor-vehicle-expenses/motor-vehicle-records.html',
+    docRef: 'CRA page, "Full logbook" and "Simplified logbook"',
+    retrievedOn: _readToday,
+    establishes:
+        'A full logbook for one complete year sets the base year; later years may use a three-month sample while the business use stays within 10% of the base year, and the logbook for the full 12 months is kept for six years from the end of the tax year in which it was last used to establish business use.',
+  ),
+  RateSource(
+    id: 'vuk_253',
+    publisher: 'Gelir İdaresi Başkanlığı (mevzuat.gov.tr)',
+    title: 'Vergi Usul Kanunu, madde 253: defter ve vesikaları muhafaza',
+    url: 'https://www.mevzuat.gov.tr/MevzuatMetin/1.4.213.htm',
+    docRef: '213 sayılı Vergi Usul Kanunu, md. 253',
+    retrievedOn: _readToday,
+    language: 'tr',
+    establishes:
+        'Books and the documents in the third part of the law are kept for five years, starting from the calendar year that follows the year they belong to.',
+  ),
+
   // Turkey
   RateSource(
     id: 'gib_332_gvk_teblig',

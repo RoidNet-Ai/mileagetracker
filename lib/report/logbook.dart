@@ -61,6 +61,16 @@ bool journeyOutsidePeriod(Trip trip, PeriodReading reading) {
   return false;
 }
 
+/// Whether a period is a full year, which is what the CRA calls the base year:
+/// the logbook that sets the business use. A shorter period is a sample, which
+/// the CRA accepts only against a base year and within 10 % of it.
+bool isBaseYearPeriod(PeriodReading reading) {
+  final months = (reading.end.year - reading.start.year) * 12 +
+      (reading.end.month - reading.start.month) +
+      1;
+  return months >= 12;
+}
+
 class PeriodUse {
   const PeriodUse({
     required this.journeys,

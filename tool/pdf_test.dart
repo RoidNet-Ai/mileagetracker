@@ -107,11 +107,13 @@ void main() {
             countryCode: 'CA',
             startAt: t.startAt,
             endAt: t.endAt,
-            distance: t.distance,
-            unit: t.unit,
+            // Canada reads kilometres, so the same journeys are recorded in
+            // kilometres here: one record, one unit.
+            distance: t.effectiveDistance * kmPerMile,
+            unit: unitKm,
             client: t.client,
-            startOdometer: t.startOdometer,
-            endOdometer: t.endOdometer,
+            startOdometer: (t.startOdometer ?? 0) * kmPerMile,
+            endOdometer: (t.endOdometer ?? 0) * kmPerMile,
           ),
       ];
       await caStore.replace(AppData(
@@ -123,13 +125,16 @@ void main() {
         settings: const AppSettings(language: 'en', defaultVehicleId: 'v1'),
         periodReadings: recorded
             ? [
+                // The readings cover the journeys above, so the page's own
+                // figures are about the same record: 25,000 at the start of
+                // the year to 26,200 at its end, with the trips at 25,600.
                 PeriodReading(
                   id: 'p1',
                   vehicleId: 'v1',
                   start: DateTime(2026, 1, 1),
-                  startOdometer: 38410.0,
+                  startOdometer: 40000.0,
                   end: DateTime(2026, 12, 31),
-                  endOdometer: 48966.4,
+                  endOdometer: 42000.0,
                 ),
               ]
             : const [],

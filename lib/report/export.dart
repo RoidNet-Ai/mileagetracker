@@ -590,18 +590,10 @@ class ReportBuilder {
                   // word this language uses, so an Arabic page does not print
                   // a Latin "km" in the middle of an Arabic sentence.
                   ('${_reading(r.distance)} ', true),
-                  (
-                    ' ${_unitWord(
-                      controller.vehicles
-                              .where((v) => v.id == r.vehicleId)
-                              .map((v) => v.countryCode)
-                              .firstOrNull ??
-                          'CA',
-                      f,
-                      r.distance,
-                    )}',
-                    false
-                  ),
+                  // The meter's own distance in the unit it was read in: a
+                  // reading kept in miles is printed in miles, and the
+                  // percentage beside it is in kilometres where it is computed.
+                  (' ${_unitWordFor(r.unit, f, r.distance)}', false),
                 ],
                 size: 9,
                 color: PdfColors.grey800,
@@ -705,6 +697,29 @@ class ReportBuilder {
                         arabic,
                         runs([(piece, true)], size: 8, color: PdfColors.grey700),
                       ),
+                  // How long the record has to be kept, where the country
+                  // publishes it. A log is evidence, and the period it must
+                  // survive is part of the rule the app follows.
+                  if (countryByCode(countryCode).retention != null)
+                    _edge(
+                      arabic,
+                      runs(
+                        [
+                          (
+                            f.t('retentionLine', {
+                              'years':
+                                  '${countryByCode(countryCode).retention!.years}',
+                              'from': f.t(
+                                countryByCode(countryCode).retention!.fromKey,
+                              ),
+                            }),
+                            false,
+                          ),
+                        ],
+                        size: 8,
+                        color: PdfColors.grey700,
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -830,6 +845,17 @@ class ReportBuilder {
                   {'count': '${use.outsidePeriodJourneys}'}),
               false
             ),
+          ],
+          PdfColors.grey700,
+        ));
+      }
+      // Canada sets the business use from a full year and allows a three-month
+      // sample only against it, so the page says which of the two this period
+      // is rather than leaving the reader to work it out from the dates.
+      if (country == 'CA') {
+        out.add((
+          [
+            (isBaseYearPeriod(r) ? f.t('baseYear') : f.t('samplePeriod'), false),
           ],
           PdfColors.grey700,
         ));

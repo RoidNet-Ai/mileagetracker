@@ -119,6 +119,33 @@ period's distance comes from the period's own two readings, never from the sum
 of journeys, and a journey whose pair falls outside those readings is the case
 the page flags.
 
+## How long the record must be kept
+
+Each country's retention rule is stated on its rates screen and printed on the
+report, with the document it came from:
+
+- **United States** 3 years after the return is filed (`irs_record_retention`).
+- **United Kingdom** 5 years after the 31 January submission deadline of the tax
+  year (`govuk_record_retention`).
+- **Canada** 6 years from the end of the tax year, and the full 12-month logbook
+  6 years from the end of the tax year in which it was last used to set the
+  business use (`cra_motor_vehicle_records`).
+- **Australia** 5 years after the end of the income year (`ato_logbook_method`).
+- **Turkey** 5 years from the end of the calendar year that follows (`vuk_253`,
+  Vergi Usul Kanunu md. 253).
+- **Germany** no period is stated. Section 147 AO was not readable from an
+  official source while this was written, and the app does not print a number
+  it could not read.
+
+Canada also sets how the business use is established: a full logbook for one
+complete year is the base year, and a later year may use a three-month sample
+while its business use stays within 10 % of the base year, with the year then
+worked out from the sample and base-year percentages. The report labels a period
+that covers twelve months or more as the base year and anything shorter as a
+sample (`isBaseYearPeriod`). The 10 % comparison itself is not automated: the
+page states the rule and prints both numbers it has, and the person decides
+which year is the base year.
+
 ## Deliberate choices
 
 - The log is one JSON document, written atomically with the previous version

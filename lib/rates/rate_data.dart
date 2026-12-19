@@ -57,6 +57,31 @@ class LawNote {
   final List<String> values;
 }
 
+/// How long the law says the record has to be kept, and from when.
+///
+/// A mileage log is evidence, and every one of these countries sets a period
+/// during which the tax office may ask for it. The app states the period and
+/// the moment it starts from, with the document it was read from, because a
+/// reminder with no source is a guess with a number on it.
+class RetentionRule {
+  const RetentionRule({
+    required this.years,
+    required this.fromKey,
+    required this.sourceId,
+    this.extraKey,
+  });
+
+  final int years;
+
+  /// A translation key naming the moment the period runs from.
+  final String fromKey;
+  final String sourceId;
+
+  /// A second sentence, for a country that keeps one part of the record
+  /// longer than the rest.
+  final String? extraKey;
+}
+
 /// A money limit set by law, in the country's currency.
 class MoneyCap {
   const MoneyCap({required this.key, required this.amount, required this.currency});
@@ -79,6 +104,7 @@ class CountryRates {
     this.notes = const [],
     this.caps = const [],
     this.hasPerUnitRate = true,
+    this.retention,
   });
 
   /// ISO 3166-1 alpha-2.
@@ -98,6 +124,11 @@ class CountryRates {
   final List<LawNote> notes;
   final List<MoneyCap> caps;
   final bool hasPerUnitRate;
+
+  /// How long the record must be kept, where the country publishes it. Null
+  /// means the rule was not established from an official source, and the app
+  /// says nothing rather than guessing.
+  final RetentionRule? retention;
 
   RatePeriod? periodFor(DateTime date) {
     for (final p in periods) {
@@ -197,6 +228,11 @@ final List<CountryRates> allCountries = [
     authorityUrl: 'https://www.irs.gov/tax-professionals/standard-mileage-rates',
     taxYearStartMonth: 1,
     taxYearStartDay: 1,
+    retention: RetentionRule(
+      years: 3,
+      fromKey: 'retainUsFrom',
+      sourceId: 'irs_record_retention',
+    ),
     notes: const [
       LawNote(key: 'noteUsMidYear', sourceId: 'irs_announcement_2026_11'),
       LawNote(key: 'noteUsCharity', sourceId: 'irs_standard_mileage_rates'),
@@ -233,6 +269,11 @@ final List<CountryRates> allCountries = [
         'https://www.gov.uk/government/publications/rates-and-allowances-travel-mileage-and-fuel-allowances/travel-mileage-and-fuel-rates-and-allowances',
     taxYearStartMonth: 4,
     taxYearStartDay: 6,
+    retention: RetentionRule(
+      years: 5,
+      fromKey: 'retainGbFrom',
+      sourceId: 'govuk_record_retention',
+    ),
     notes: const [
       LawNote(key: 'noteUkTaxYear', sourceId: 'govuk_travel_mileage_rates'),
       LawNote(key: 'noteUkSelfEmployed', sourceId: 'govuk_increasing_mileage_rates'),
@@ -267,9 +308,16 @@ final List<CountryRates> allCountries = [
         'https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/payroll/benefits-allowances/automobile/automobile-motor-vehicle-allowances.html',
     taxYearStartMonth: 1,
     taxYearStartDay: 1,
+    retention: RetentionRule(
+      years: 6,
+      fromKey: 'retainCaFrom',
+      sourceId: 'cra_motor_vehicle_records',
+      extraKey: 'retainCaLogbook',
+    ),
     notes: const [
       LawNote(key: 'noteCaTerritories', sourceId: 'finance_canada_2026_automobile'),
       LawNote(key: 'noteCaThreshold', sourceId: 'cra_automobile_allowances'),
+      LawNote(key: 'noteCaBaseYear', sourceId: 'cra_motor_vehicle_records'),
     ],
     periods: [
       RatePeriod(
@@ -300,6 +348,11 @@ final List<CountryRates> allCountries = [
         'https://www.ato.gov.au/individuals-and-families/income-deductions-offsets-and-records/deductions-you-can-claim/work-related-deductions/cars-transport-and-travel/motor-vehicle-and-car-expenses/expenses-for-a-car-you-own-or-lease/cents-per-kilometre-method',
     taxYearStartMonth: 7,
     taxYearStartDay: 1,
+    retention: RetentionRule(
+      years: 5,
+      fromKey: 'retainAuFrom',
+      sourceId: 'ato_logbook_method',
+    ),
     notes: const [
       LawNote(key: 'noteAuCap', sourceId: 'ato_cents_per_km'),
       LawNote(key: 'noteAuIncomeYear', sourceId: 'ato_li_2026_19'),
@@ -380,6 +433,11 @@ final List<CountryRates> allCountries = [
     taxYearStartMonth: 1,
     taxYearStartDay: 1,
     hasPerUnitRate: false,
+    retention: RetentionRule(
+      years: 5,
+      fromKey: 'retainTrFrom',
+      sourceId: 'vuk_253',
+    ),
     notes: const [
       LawNote(key: 'noteTrNoRate', sourceId: 'gvk_40_68'),
       // The 70% limit is in the statute itself (GVK 40/5 and 68/5); the

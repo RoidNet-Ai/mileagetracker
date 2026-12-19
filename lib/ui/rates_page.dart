@@ -276,6 +276,50 @@ class CountryRatePage extends StatelessWidget {
               ),
             ),
           ],
+          if (country.retention != null) ...[
+            const SizedBox(height: 12),
+            SectionCard(
+              title: s.t('retentionTitle'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    s.t('retentionLine', {
+                      'years': '${country.retention!.years}',
+                      'from': s.t(country.retention!.fromKey),
+                    }),
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                  if (country.retention!.extraKey != null) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      s.t(country.retention!.extraKey!),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                  const SizedBox(height: 6),
+                  InkWell(
+                    onTap: () => _open(sourceById(country.retention!.sourceId).url),
+                    child: Row(
+                      children: [
+                        Icon(Icons.description_outlined, size: 14, color: p.route),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            sourceById(country.retention!.sourceId).docRef,
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(color: p.route),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           SectionCard(
             title: s.t('lawNotes'),
