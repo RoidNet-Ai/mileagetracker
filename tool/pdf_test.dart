@@ -7,6 +7,7 @@ import 'package:mileagetracker/data/models.dart';
 import 'package:mileagetracker/data/providers.dart';
 import 'package:mileagetracker/data/store.dart';
 import 'package:mileagetracker/report/export.dart';
+import 'package:mileagetracker/report/logbook.dart';
 
 /// Writes the real report files, so they can be opened and looked at rather
 /// than reasoned about:
@@ -17,6 +18,13 @@ import 'package:mileagetracker/report/export.dart';
 /// screen frames are drawn from, so a page can be held against the preview.
 
 List<Trip> _sampleTrips() {
+  // The meter runs: each journey starts where the one before it ended, so the
+  // journeys' own distances add up to the span their odometer pair covers. A
+  // sample with gaps between the starts would print journeys that cover more
+  // ground than the meter moved, which is the impossibility the harness now
+  // asserts against.
+  var running = 25600.0;
+
   Trip t(
     int id,
     int dayOffset,
@@ -26,24 +34,29 @@ List<Trip> _sampleTrips() {
     Purpose purpose,
     String category, {
     bool photo = false,
-  }) =>
-      Trip(
-        id: 't$id',
-        vehicleId: 'v1',
-        purpose: purpose,
-        categoryId: category,
-        countryCode: 'US',
-        startAt: DateTime(2026, 12, 14 + dayOffset, hour, 15),
-        endAt: DateTime(2026, 12, 14 + dayOffset, hour, 52),
-        // A US driver types miles into a field marked mi, so the sample does
-        // the same: the numbers are miles and the odometer pair is in miles.
-        distance: km / kmPerMile,
-        unit: unitMiles,
-        client: client,
-        photoPath: photo ? '/tmp/odo.jpg' : null,
-        startOdometer: 25600 + id * 18,
-        endOdometer: 25600 + id * 18 + (km / kmPerMile),
-      );
+  }) {
+    final miles = km / kmPerMile;
+    final start = running;
+    final end = start + miles;
+    running = end;
+    return Trip(
+      id: 't$id',
+      vehicleId: 'v1',
+      purpose: purpose,
+      categoryId: category,
+      countryCode: 'US',
+      startAt: DateTime(2026, 12, 14 + dayOffset, hour, 15),
+      endAt: DateTime(2026, 12, 14 + dayOffset, hour, 52),
+      // A US driver types miles into a field marked mi, so the sample does the
+      // same: the numbers are miles and the odometer pair is in miles.
+      distance: miles,
+      unit: unitMiles,
+      client: client,
+      photoPath: photo ? '/tmp/odo.jpg' : null,
+      startOdometer: start,
+      endOdometer: end,
+    );
+  }
 
   return [
     t(1, 0, 8, 41.2, 'DoorDash', Purpose.business, 'delivery'),
@@ -57,6 +70,73 @@ List<Trip> _sampleTrips() {
     t(9, 4, 15, 9.4, '', Purpose.commute, 'commute'),
     t(10, 5, 11, 44.1, 'Northwind', Purpose.business, 'sitevisit', photo: true),
   ];
+}
+
+/// The arithmetic a page prints has to hold for every page the harness writes,
+/// or the build fails rather than the page reaching anyone:
+///   * the journeys add up to the span their own odometer pair covers, so no
+///     page can claim more ground than the meter moved;
+///   * the purposes add up to the total;
+///   * the business-use percentage is the work-related distance over the
+///     period's own distance, and the work distance is the business journeys'
+///     distance (when nothing is flagged as outside the period).
+void expectPageArithmetic({
+  required List<Trip> trips,
+  required PeriodReading? reading,
+  required String countryCode,
+}) {
+  final ordered = [...trips]..sort((a, b) => a.startAt.compareTo(b.startAt));
+  // A journey the page flags as outside the period is not part of the record
+  // the period's figures describe, so the span is measured over the rest.
+  final reported = reading == null
+      ? ordered
+      : ordered.where((t) => !journeyOutsidePeriod(t, reading)).toList();
+  final paired = reported
+      .where((t) => t.startOdometer != null && t.endOdometer != null)
+      .toList();
+  final totalKm = reported.fold<double>(0, (sum, t) => sum + t.effectiveKm);
+
+  if (paired.isNotEmpty) {
+    final unitFactor = paired.first.unit == unitMiles ? kmPerMile : 1.0;
+    final spanKm =
+        (paired.last.endOdometer! - paired.first.startOdometer!) * unitFactor;
+    expect(
+      totalKm,
+      closeTo(spanKm, 0.5),
+      reason: 'the journeys must add up to the odometer span they sit in',
+    );
+  }
+
+  final byPurpose = <Purpose, double>{for (final p in Purpose.values) p: 0.0};
+  for (final t in reported) {
+    byPurpose[t.purpose] = byPurpose[t.purpose]! + t.effectiveKm;
+  }
+  expect(
+    byPurpose.values.fold<double>(0, (a, b) => a + b),
+    closeTo(totalKm, 0.001),
+    reason: 'the purposes must add up to the total',
+  );
+
+  if (reading != null) {
+    final use = periodUse(
+      trips: ordered,
+      countryCode: countryCode,
+      reading: reading,
+    );
+    expect(use.totalKm, closeTo(reading.distanceKm, 0.001));
+    expect(
+      use.businessUsePct,
+      closeTo(use.totalKm <= 0 ? 0 : use.workKm / use.totalKm * 100, 0.001),
+      reason: 'the printed percentage must be work distance over the period',
+    );
+    if (use.outsidePeriodJourneys == 0) {
+      expect(
+        use.workKm,
+        closeTo(byPurpose[Purpose.business]!, 0.5),
+        reason: 'the printed work distance must be the business journeys',
+      );
+    }
+  }
 }
 
 void main() {
@@ -144,6 +224,11 @@ void main() {
       final from = DateTime(2026, 12, 1);
       final to = DateTime(2026, 12, 18);
       final selected = builder.select(from: from, to: to);
+      expectPageArithmetic(
+        trips: selected,
+        reading: recorded ? ca.periodReadings.first : null,
+        countryCode: 'CA',
+      );
 
       final boundary = builder.boundaryReadings(selected, from, to);
       expect(boundary.recorded.length, recorded ? 1 : 0);
@@ -187,6 +272,11 @@ void main() {
       final trips = builder.select(from: from, to: to);
 
       expect(trips.length, 9, reason: 'the sample the frames are drawn from');
+      expectPageArithmetic(
+        trips: trips,
+        reading: controller.periodReadings.firstOrNull,
+        countryCode: 'US',
+      );
 
       final pdf = await builder.pdf(
         trips: trips,
@@ -219,23 +309,29 @@ void main() {
     // A logbook period of 88,410 to 92,160 km over July to September, and nine
     // journeys inside it whose odometer pairs each match their own distance.
     // The second journey is deliberately the one with a hole in it.
+    var meter = 88600.0;
     final trips = <Trip>[
       for (var i = 0; i < 9; i++)
-        Trip(
-          id: 'a$i',
-          vehicleId: 'v1',
-          purpose: i == 4 ? Purpose.personal : Purpose.business,
-          categoryId: i == 4 ? 'personal' : 'delivery',
-          countryCode: 'AU',
-          startAt: DateTime(2026, 8, 3 + i, 8 + i),
-          endAt: DateTime(2026, 8, 3 + i, 9 + i),
-          startOdometer: 88600.0 + i * 40,
-          endOdometer: 88600.0 + i * 40 + 30 + i,
-          unit: unitKm,
-          client: 'Northwind',
-          toAddress: i == 1 ? '' : 'Northwind depot',
-          note: i == 1 ? '' : 'Delivered the order',
-        ),
+        () {
+          final start = meter;
+          final end = start + 30 + i;
+          meter = end;
+          return Trip(
+            id: 'a$i',
+            vehicleId: 'v1',
+            purpose: i == 4 ? Purpose.personal : Purpose.business,
+            categoryId: i == 4 ? 'personal' : 'delivery',
+            countryCode: 'AU',
+            startAt: DateTime(2026, 8, 3 + i, 8 + i),
+            endAt: DateTime(2026, 8, 3 + i, 9 + i),
+            startOdometer: start,
+            endOdometer: end,
+            unit: unitKm,
+            client: 'Northwind',
+            toAddress: i == 1 ? '' : 'Northwind depot',
+            note: i == 1 ? '' : 'Delivered the order',
+          );
+        }(),
     ];
     await store.replace(AppData(
       trips: trips,
@@ -259,6 +355,11 @@ void main() {
     final from = DateTime(2026, 7, 1);
     final to = DateTime(2026, 9, 30);
     final selected = builder.select(from: from, to: to);
+    expectPageArithmetic(
+      trips: selected,
+      reading: AppController(store).periodReadings.first,
+      countryCode: 'AU',
+    );
     final pdf = await builder.pdf(
       trips: selected,
       from: from,
@@ -294,8 +395,8 @@ void main() {
             countryCode: 'AU',
             startAt: DateTime(2026, 8, 3 + i, 8),
             endAt: DateTime(2026, 8, 3 + i, 9),
-            startOdometer: 88600.0 + i * 40,
-            endOdometer: 88600.0 + i * 40 + 30,
+            startOdometer: 88600.0 + i * 30,
+            endOdometer: 88600.0 + i * 30 + 30,
             unit: unitKm,
             client: 'Northwind',
             toAddress: 'Northwind depot',
@@ -338,6 +439,11 @@ void main() {
     final from = DateTime(2026, 7, 1);
     final to = DateTime(2026, 11, 30);
     final selected = builder.select(from: from, to: to);
+    expectPageArithmetic(
+      trips: selected,
+      reading: AppController(store).periodReadings.first,
+      countryCode: 'AU',
+    );
     final pdf = await builder.pdf(
       trips: selected,
       from: from,

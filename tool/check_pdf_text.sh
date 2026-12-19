@@ -61,3 +61,56 @@ for f in fail:
 print('ok' if not fail else 'failed: %d' % len(fail))
 sys.exit(1 if fail else 0)
 PY
+
+# The arithmetic on every page, checked from the file rather than from the
+# values the app held in memory: the journeys must add up to the span between
+# the first and last reading they print, and the business-use percentage must
+# be the printed work distance over the printed period distance.
+python3 - <<'PY'
+import re, subprocess, sys
+
+pages = ['report_au_logbook', 'report_au_outside', 'report_ca_recorded', 'report_en']
+fail = []
+for page in pages:
+    txt = subprocess.run(['pdftotext', '-layout', f'test/shots/pdf/{page}.pdf', '-'],
+                         capture_output=True, text=True).stdout
+    flat = ' '.join(txt.split())
+
+    total = re.search(r'(\d+) trips · ([\d.,]+) (km|mi)', flat)
+    first = re.search(r'First reading in the range ([\d.,]+)', flat)
+    last = re.search(r'Last reading in the range ([\d.,]+)', flat)
+    if not (total and first and last):
+        fail.append(f'{page}: the summary or the readings are missing')
+        continue
+    span = float(last.group(1).replace(',', '')) - float(first.group(1).replace(',', ''))
+    printed_total = float(total.group(2).replace(',', ''))
+    work_first = re.search(r'Work-related distance ([\d.,]+) km', flat)
+    if 'outside the period, not counted' in flat:
+        # This page prints the readings over the journeys it kept, so the
+        # journeys' own total is deliberately larger than the span; what must
+        # match the span is the distance it says is work-related.
+        if work_first and abs(span - float(work_first.group(1).replace(',', ''))) > 0.5:
+            fail.append(f'{page}: work distance {work_first.group(1)} does not cover the span {span:.1f}')
+    elif abs(span - printed_total) > 0.5:
+        fail.append(f'{page}: journeys {total.group(2)} do not cover the span {span:.1f}')
+
+    work = re.search(r'Work-related distance ([\d.,]+) km', flat)
+    pct = re.search(r'Business use over the period ([\d.]+) %', flat)
+    if work and pct:
+        denominator = re.search(
+            r'Business use over the period [\d.]+ % \(([\d.,]+) km / ([\d.,]+) km\)', flat)
+        if not denominator:
+            fail.append(f'{page}: the business-use line has no denominator')
+        else:
+            w = float(denominator.group(1).replace(',', ''))
+            d = float(denominator.group(2).replace(',', ''))
+            if abs(w - float(work.group(1).replace(',', ''))) > 0.1:
+                fail.append(f'{page}: work distance {work.group(1)} disagrees with {w}')
+            if abs(round(w / d * 100, 1) - float(pct.group(1))) > 0.05:
+                fail.append(f'{page}: percentage {pct.group(1)} is not {w}/{d}')
+
+if fail:
+    print('\n'.join(fail))
+    sys.exit(1)
+print('page arithmetic ok on', len(pages), 'pages')
+PY
