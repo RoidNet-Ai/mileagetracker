@@ -1,0 +1,11 @@
+﻿Date,Start,End,Vehicle,Country,Purpose,Category,Client,Destination,Reason,Distance,Unit,Distance (km),Odometer start,Odometer end,Rate period,Amount,Currency,Odometer photo,Note
+
+Period record,Hilux
+Period start,2026-07-01,88410
+Period end,2026-09-30,92160
+Period distance (km),3750.0
+Work-related distance (km),0.0
+Business use %,0.0
+Logbook journeys,0
+Logbook journeys missing a detail,0
+

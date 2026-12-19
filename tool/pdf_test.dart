@@ -200,4 +200,71 @@ void main() {
       expect(await savedCsv.length(), greaterThan(200));
     });
   }
+
+  // The Australian page, with the logbook period recorded and one journey
+  // deliberately missing the details the ATO asks for, so the page can be
+  // looked at: it has to print the period, the work distance, the percentage
+  // and the count of incomplete journeys without running off the sheet.
+  test('writes the Australian logbook page', () async {
+    final store = await AppStore.open(
+      await Directory.systemTemp.createTemp('mileage_au'),
+    );
+    final sample = _sampleTrips();
+    final trips = <Trip>[
+      for (var i = 0; i < sample.length; i++)
+        Trip(
+          id: sample[i].id,
+          vehicleId: 'v1',
+          purpose: sample[i].purpose,
+          categoryId: sample[i].categoryId,
+          countryCode: 'AU',
+          startAt: sample[i].startAt,
+          endAt: sample[i].endAt,
+          distanceKm: sample[i].distanceKm,
+          client: sample[i].client,
+          startOdometer: sample[i].startOdometer,
+          endOdometer: sample[i].endOdometer,
+          // The second journey is the one with a hole in it.
+          toAddress: i == 1 ? '' : 'Northwind depot',
+          note: i == 1 ? '' : 'Delivered the order',
+        ),
+    ];
+    await store.replace(AppData(
+      trips: trips,
+      vehicles: const [
+        Vehicle(id: 'v1', name: 'Hilux', countryCode: 'AU'),
+      ],
+      categories: Category.defaults,
+      settings: const AppSettings(language: 'en', defaultVehicleId: 'v1'),
+      periodReadings: [
+        PeriodReading(
+          id: 'p1',
+          vehicleId: 'v1',
+          start: DateTime(2026, 7, 1),
+          startOdometer: 88410,
+          end: DateTime(2026, 12, 31),
+          endOdometer: 92160,
+        ),
+      ],
+    ));
+    final builder = ReportBuilder(AppController(store));
+    final from = DateTime(2026, 12, 1);
+    final to = DateTime(2026, 12, 18);
+    final selected = builder.select(from: from, to: to);
+    final pdf = await builder.pdf(
+      trips: selected,
+      from: from,
+      to: to,
+      arabic: false,
+      s: Strings('en'),
+    );
+    final saved = File('test/shots/pdf/report_au_logbook.pdf');
+    await saved.writeAsBytes(await File(pdf.path).readAsBytes(), flush: true);
+    expect(await saved.length(), greaterThan(4000));
+
+    final csv = await builder.csv(trips: selected, from: from, to: to);
+    final savedCsv = File('test/shots/pdf/report_au_logbook.csv');
+    await savedCsv.writeAsBytes(await File(csv.path).readAsBytes(), flush: true);
+    expect(await savedCsv.length(), greaterThan(200));
+  });
 }

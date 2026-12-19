@@ -332,6 +332,7 @@ class ReportBuilder {
     final recordedReadings = boundary.recorded;
     final missingReadings = boundary.missing;
     final coversCanada = _countriesIn(trips).contains('CA');
+    final coversAustralia = _countriesIn(trips).contains('AU');
     final doc = pw.Document();
     final totals = controller.totalsByCurrency(trips);
     final km = controller.distanceKmOf(trips);
@@ -544,6 +545,40 @@ class ReportBuilder {
           )) ...[
             pw.SizedBox(height: 3),
             _edge(arabic, runs(pieces, size: 9, color: color)),
+          ],
+          // The ATO logbook reads a page of journeys, not a page of totals:
+          // date, the odometer pair, the kilometres, the destination and the
+          // reason of each work journey, which is exactly what the form asks
+          // for and what this section prints.
+          if (coversAustralia) ...[
+            pw.SizedBox(height: 12),
+            _edge(
+              arabic,
+              runs(
+                [(f.t('logbookJourneys'), true)],
+                size: 10,
+                color: PdfColors.grey800,
+                bold: true,
+              ),
+            ),
+            for (final t in trips.where((t) => AtoLogbook.isWorkJourney(t.purpose))) ...[
+              pw.SizedBox(height: 3),
+              _edge(
+                arabic,
+                runs(
+                  [
+                    ('${DateFormat('yyyy-MM-dd HH:mm').format(t.startAt)}  ', true),
+                    ('${_cellReading(t.startOdometer)} - ${_cellReading(t.endOdometer)}  ', true),
+                    ('${Money.number(controller.distanceIn(t.effectiveKm, t.countryCode), f.code)} '
+                        '${_unitWord(t.countryCode, f, controller.distanceIn(t.effectiveKm, t.countryCode))}  ', true),
+                    ('${t.toAddress.isEmpty ? f.t('notRecorded') : t.toAddress}  ', false),
+                    (t.note.isEmpty ? f.t('notRecorded') : t.note, false),
+                  ],
+                  size: 8,
+                  color: PdfColors.grey800,
+                ),
+              ),
+            ],
           ],
           // A report over Canadian trips says out loud when the boundary
           // readings are missing, rather than letting the range's first and
