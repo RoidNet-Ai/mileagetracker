@@ -7,7 +7,7 @@ name: build-apk
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, design-pass]
 
 jobs:
   apk:
