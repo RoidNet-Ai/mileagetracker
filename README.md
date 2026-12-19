@@ -108,6 +108,17 @@ number in kilometres. A driver in the United States types 100 into a field
 marked `mi`, sees 100 `mi` back on the trip, in the CSV and on the page, and the
 trip is priced as 160.934 kilometres.
 
+## One distance per journey
+
+A journey that carries an odometer pair has its distance derived from that pair,
+in `Trip`'s constructor, so a typed number beside a pair is never kept as a
+second fact: the meter is the evidence. The trip sheet says so when the two
+disagree ("the odometer readings give 30.0 km: the distance is taken from
+them"), and every page, column and percentage then reads the same number. The
+period's distance comes from the period's own two readings, never from the sum
+of journeys, and a journey whose pair falls outside those readings is the case
+the page flags.
+
 ## Deliberate choices
 
 - The log is one JSON document, written atomically with the previous version

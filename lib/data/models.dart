@@ -207,7 +207,16 @@ class Trip {
     this.running = false,
   })  : assert(distance == null || distanceKm == null,
             'give the distance once, in the unit it was typed in'),
-        distance = distance ?? distanceKm ?? 0;
+        // A pair of odometer readings is evidence; a typed distance beside it
+        // is not a second fact. When both readings are present the distance is
+        // their difference, so a trip can never carry a distance that
+        // disagrees with its own meter, and no page can print two numbers for
+        // the same journey.
+        distance = (startOdometer != null &&
+                endOdometer != null &&
+                endOdometer > startOdometer)
+            ? endOdometer - startOdometer
+            : (distance ?? distanceKm ?? 0);
 
   final String id;
   final String vehicleId;

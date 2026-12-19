@@ -423,6 +423,103 @@ void main() {
     });
   });
 
+  group('a typed distance beside an odometer pair', () {
+    Trip paired({double typed = 0, double start = 88720, double end = 88750}) =>
+        Trip(
+          id: 'p',
+          vehicleId: 'v1',
+          purpose: Purpose.business,
+          categoryId: 'delivery',
+          countryCode: 'AU',
+          startAt: DateTime(2026, 8, 6, 8),
+          startOdometer: start,
+          endOdometer: end,
+          distance: typed,
+        );
+
+    test('the pair wins, so the two numbers cannot disagree', () {
+      final t = paired(typed: 30);
+      expect(t.distance, 30);
+      expect(t.effectiveDistance, 30);
+      // A typed number that contradicts the meter is not kept beside it.
+      final wrong = paired(typed: 99);
+      expect(wrong.distance, 30);
+      expect(wrong.effectiveDistance, 30);
+      expect(wrong.effectiveKm, 30);
+    });
+
+    test('a correction to another field cannot break the pair', () {
+      final t = paired(typed: 30).copyWith(client: 'Northwind');
+      expect(t.distance, 30);
+      expect(t.effectiveDistance, 30);
+    });
+
+    test('without a pair the typed distance is the distance', () {
+      final t = Trip(
+        id: 'q',
+        vehicleId: 'v1',
+        purpose: Purpose.business,
+        categoryId: 'delivery',
+        countryCode: 'AU',
+        startAt: DateTime(2026, 8, 6, 8),
+        distance: 42,
+      );
+      expect(t.distance, 42);
+      expect(t.effectiveDistance, 42);
+    });
+
+    test('the journey lines add up to the period figure the page prints',
+        () async {
+      final dir = await Directory.systemTemp.createTemp('mileage_sum');
+      final store = await AppStore.open(dir);
+      final trips = [
+        for (var i = 0; i < 4; i++)
+          Trip(
+            id: 's$i',
+            vehicleId: 'v1',
+            purpose: Purpose.business,
+            categoryId: 'delivery',
+            countryCode: 'AU',
+            startAt: DateTime(2026, 8, 3 + i, 8),
+            startOdometer: 88600.0 + i * 40,
+            endOdometer: 88600.0 + i * 40 + 30,
+          ),
+      ];
+      await store.replace(AppData(
+        trips: trips,
+        vehicles: const [Vehicle(id: 'v1', name: 'Hilux', countryCode: 'AU')],
+        categories: Category.defaults,
+        settings: const AppSettings(defaultVehicleId: 'v1'),
+        periodReadings: [
+          PeriodReading(
+            id: 'p1',
+            vehicleId: 'v1',
+            start: DateTime(2026, 7, 1),
+            startOdometer: 88410,
+            end: DateTime(2026, 9, 30),
+            endOdometer: 92160,
+          ),
+        ],
+      ));
+      final controller = AppController(store);
+      final reading = controller.periodReadings.first;
+      final use = periodUse(
+        trips: controller.trips,
+        countryCode: 'AU',
+        reading: reading,
+      );
+      final lines = controller.trips.fold<double>(
+        0,
+        (sum, t) => sum + t.effectiveDistance,
+      );
+      expect(lines, 120);
+      expect(use.workKm, lines);
+      expect(use.businessUsePct, closeTo(120 / 3750 * 100, 0.001));
+      // And the period distance is the meter's own, not the sum of journeys.
+      expect(use.totalKm, 3750);
+    });
+  });
+
   group('the range edges on the page', () {
     late Directory dir;
     late AppController controller;

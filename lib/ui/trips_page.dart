@@ -302,6 +302,21 @@ class _TripEditorSheetState extends State<TripEditorSheet> {
   static double? _odoValue(String text) =>
       double.tryParse(text.replaceAll(' ', '').replaceAll(',', '.'));
 
+  /// The line that tells the person the distance is coming from the readings
+  /// they entered, when the number in the distance field disagrees with the
+  /// pair. The pair wins: it is the evidence.
+  String? _odometerNote(Strings s) {
+    final start = _odoValue(_odoStart.text);
+    final end = _odoValue(_odoEnd.text);
+    if (start == null || end == null || end <= start) return null;
+    final typed = double.tryParse(_km.text.replaceAll(',', '.'));
+    if (typed == null || (typed - (end - start)).abs() <= 0.05) return null;
+    return s.t('distanceFromOdometer', {
+      'value': (end - start).toStringAsFixed(1),
+      'unit': widget.trip.unit == unitMiles ? s.t('mi') : s.t('km'),
+    });
+  }
+
   @override
   void dispose() {
     _km.dispose();
@@ -345,6 +360,7 @@ class _TripEditorSheetState extends State<TripEditorSheet> {
                 labelText: s.t('distance'),
                 suffixText: widget.trip.unit == unitMiles ? s.t('mi') : s.t('km'),
               ),
+              onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: 12),
             // The ATO logbook asks for the odometer at the start and at the
@@ -357,6 +373,7 @@ class _TripEditorSheetState extends State<TripEditorSheet> {
                 labelText: s.t('odometerStart'),
                 suffixText: widget.trip.unit == unitMiles ? s.t('mi') : s.t('km'),
               ),
+              onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -366,7 +383,18 @@ class _TripEditorSheetState extends State<TripEditorSheet> {
                 labelText: s.t('odometerEnd'),
                 suffixText: widget.trip.unit == unitMiles ? s.t('mi') : s.t('km'),
               ),
+              onChanged: (_) => setState(() {}),
             ),
+            if (_odometerNote(s) != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                _odometerNote(s)!,
+                style: Theme.of(context)
+                    .textTheme
+                    .bodySmall
+                    ?.copyWith(color: p.inkSoft),
+              ),
+            ],
             const SizedBox(height: 12),
             DropdownButtonFormField<Purpose>(
               initialValue: _purpose,

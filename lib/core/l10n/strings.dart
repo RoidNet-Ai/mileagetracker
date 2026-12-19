@@ -152,6 +152,8 @@ class Strings {
       'destinationHint': 'Where the trip ended',
       'reason': 'Reason for the journey',
       'reasonHint': 'Delivered to the customer, site visit, parts pickup',
+      'distanceFromOdometer':
+          'The odometer readings give {value} {unit}: the distance is taken from them.',
       'destinationRequired':
           'The ATO logbook needs a destination for every work journey.',
       'reasonRequired':
@@ -374,6 +376,7 @@ class Strings {
       'destinationHint': 'أين انتهت الرحلة',
       'reason': 'سبب الرحلة',
       'reasonHint': 'تسليم لعميل، زيارة موقع، جلب قطع',
+      'distanceFromOdometer': 'قراءتا العداد تعطيان {value} {unit}، والمسافة تُؤخذ منهما.',
       'destinationRequired': 'الوجهة مطلوبة: سجل الرحلات عند مكتب الضرائب الأسترالي يثبتها لكل رحلة عمل.',
       'reasonRequired': 'سبب الرحلة مطلوب: سجل الرحلات عند مكتب الضرائب الأسترالي يثبته لكل رحلة عمل.',
       'tabDrive': 'القيادة',
@@ -593,6 +596,8 @@ class Strings {
       'destinationHint': 'Yolculuğun bittiği yer',
       'reason': 'Yolculuğun nedeni',
       'reasonHint': 'Müşteriye teslim, şantiye ziyareti, parça alımı',
+      'distanceFromOdometer':
+          'Sayaç okumaları {value} {unit} veriyor: mesafe onlardan alınır.',
       'destinationRequired':
           'Varış yeri gerekli: ATO seyir defteri her iş yolculuğunda bunu kaydeder.',
       'reasonRequired':
@@ -814,6 +819,8 @@ class Strings {
       'destinationHint': 'Wo die Fahrt endete',
       'reason': 'Grund der Fahrt',
       'reasonHint': 'Lieferung an den Kunden, Baustellentermin, Teile abholen',
+      'distanceFromOdometer':
+          'Die Zählerstände ergeben {value} {unit}: die Strecke wird daraus genommen.',
       'destinationRequired':
           'Ein Ziel ist nötig: das ATO-Fahrtenbuch hält es für jede Dienstfahrt fest.',
       'reasonRequired':
