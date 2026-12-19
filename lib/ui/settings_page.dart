@@ -32,9 +32,14 @@ class SettingsPage extends StatelessWidget {
         // the detail of those four facts.
         _VehiclePlate(controller: c),
         const SizedBox(height: 12),
+        // Two settings, not two menus: five languages and three unit modes
+        // as chips, so the whole of Settings fits on one screen instead of
+        // scrolling past a list of words to reach the next thing.
         SectionCard(
           title: s.t('language'),
-          child: Column(
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: [
               for (final entry in const {
                 'system': null,
@@ -43,10 +48,12 @@ class SettingsPage extends StatelessWidget {
                 'tr': 'Türkçe',
                 'de': 'Deutsch',
               }.entries)
-                _ChoiceRow(
-                  label: entry.value ?? s.t('followPhone'),
+                ChoiceChip(
+                  label: Text(entry.value ?? s.t('followPhone')),
                   selected: c.settings.language == entry.key,
-                  onTap: () => c.saveSettings(c.settings.copyWith(language: entry.key)),
+                  onSelected: (_) => c.saveSettings(
+                    c.settings.copyWith(language: entry.key),
+                  ),
                 ),
             ],
           ),
@@ -54,17 +61,21 @@ class SettingsPage extends StatelessWidget {
         const SizedBox(height: 12),
         SectionCard(
           title: s.t('units'),
-          child: Column(
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: [
               for (final entry in const {
                 'auto': 'unitsAuto',
                 'km': 'unitsKm',
                 'mi': 'unitsMi',
               }.entries)
-                _ChoiceRow(
-                  label: s.t(entry.value),
+                ChoiceChip(
+                  label: Text(s.t(entry.value)),
                   selected: c.settings.unitMode == entry.key,
-                  onTap: () => c.saveSettings(c.settings.copyWith(unitMode: entry.key)),
+                  onSelected: (_) => c.saveSettings(
+                    c.settings.copyWith(unitMode: entry.key),
+                  ),
                 ),
             ],
           ),
@@ -172,38 +183,6 @@ class SettingsPage extends StatelessWidget {
       showAddVehicleDialog(context, c, s);
 }
 
-/// One choice in a list: the label, and a check when it is the chosen one.
-class _ChoiceRow extends StatelessWidget {
-  const _ChoiceRow({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = AppPalette.of(context);
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 2),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(label, style: Theme.of(context).textTheme.bodyLarge),
-            ),
-            if (selected) Icon(Icons.check, color: p.route, size: 20),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 /// The plate: a registration document, drawn. It does not move.
 class _VehiclePlate extends StatelessWidget {

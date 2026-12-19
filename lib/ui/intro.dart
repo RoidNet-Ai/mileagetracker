@@ -77,22 +77,6 @@ class _IntroPagesState extends State<IntroPages> {
                 ),
               ),
             ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                for (var i = 0; i < _pages.length; i++)
-                  AnimatedContainer(
-                    duration: Motion.of(context, Motion.quick),
-                    margin: const EdgeInsets.symmetric(horizontal: 4),
-                    width: i == _page ? 22 : 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: i == _page ? p.route : p.line,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                  ),
-              ],
-            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
               child: Pressable(
@@ -123,16 +107,30 @@ class _IntroPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            flex: 5,
+    // The art is not a small picture floating on paper: it sits on the same
+    // tinted plate the Drive screen opens with, edge to edge, and the words
+    // sit under it. Three pages, one shape, so the intro looks like the app
+    // it is introducing rather than like a slideshow bolted on.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // The art is not a small picture floating on paper: it sits on the
+        // same tinted plate the Drive screen opens with, edge to edge, as a
+        // band. The words and the dots then travel together under it, so the
+        // space left over is split above and below them instead of opening a
+        // hole between the paragraph and the dots.
+        Expanded(
+          flex: 4,
+          child: Container(
+            decoration: BoxDecoration(
+              color: p.routeSoft,
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(30),
+              ),
+            ),
             child: Center(
               child: SizedBox(
-                height: 260,
+                height: 300,
                 child: switch (index) {
                   0 => const _RoadArt(),
                   1 => const _RatesArt(),
@@ -141,11 +139,14 @@ class _IntroPage extends StatelessWidget {
               ),
             ),
           ),
-          Expanded(
-            flex: 4,
+        ),
+        Expanded(
+          flex: 6,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 12, 24, 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(title, style: theme.textTheme.headlineSmall),
                 const SizedBox(height: 10),
@@ -153,11 +154,43 @@ class _IntroPage extends StatelessWidget {
                   body,
                   style: theme.textTheme.bodyLarge?.copyWith(color: p.inkSoft),
                 ),
+                const SizedBox(height: 22),
+                _Dots(count: 3, active: index),
               ],
             ),
           ),
-        ],
-      ),
+        ),
+      ],
+    );
+  }
+}
+
+
+/// The three marks that say where you are. They live with the words, not in a
+/// band of their own, so the eye reads "page one of three" next to the page.
+class _Dots extends StatelessWidget {
+  const _Dots({required this.count, required this.active});
+
+  final int count;
+  final int active;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    return Row(
+      children: [
+        for (var i = 0; i < count; i++)
+          AnimatedContainer(
+            duration: Motion.of(context, Motion.quick),
+            margin: const EdgeInsetsDirectional.only(end: 8),
+            width: i == active ? 22 : 8,
+            height: 8,
+            decoration: BoxDecoration(
+              color: i == active ? p.route : p.line,
+              borderRadius: BorderRadius.circular(4),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -206,9 +239,11 @@ class _RoadArtState extends State<_RoadArt> with SingleTickerProviderStateMixin 
             return Stack(
               alignment: Alignment.center,
               children: [
+                // The road is cut out of the plate in white, the way the Drive
+                // screen's road is, so the two screens speak the same language.
                 CustomPaint(
                   size: Size(width, 200),
-                  painter: _RoadPainter(line: p.line, road: p.cardDeep),
+                  painter: _RoadPainter(line: p.route, road: p.bright),
                 ),
                 Transform.translate(
                   offset: Offset(-width * 0.34 + width * 0.68 * t, 6),
@@ -216,21 +251,17 @@ class _RoadArtState extends State<_RoadArt> with SingleTickerProviderStateMixin 
                     width: 18,
                     height: 18,
                     decoration: BoxDecoration(
-                      color: p.route,
+                      color: p.earned,
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                          color: p.route.withValues(alpha: 0.22),
+                          color: p.earned.withValues(alpha: 0.25),
                           blurRadius: 12,
                           spreadRadius: 4,
                         ),
                       ],
                     ),
                   ),
-                ),
-                Positioned(
-                  top: 12,
-                  child: Icon(Icons.schedule, size: 34, color: p.inkSoft),
                 ),
               ],
             );
@@ -265,7 +296,7 @@ class _RoadPainter extends CustomPainter {
       Paint()
         ..color = road
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 26
+        ..strokeWidth = 18
         ..strokeCap = StrokeCap.round,
     );
     final dashes = Paint()
@@ -297,11 +328,13 @@ class _RatesArt extends StatelessWidget {
     final p = AppPalette.of(context);
     final theme = Theme.of(context);
     const rows = [
-      ('US', '76', 0.94),
-      ('UK', '55', 0.70),
-      ('DE', '30', 0.46),
+      ('US', '76¢', 0.94),
+      ('UK', '55p', 0.70),
+      ('DE', '30¢', 0.46),
     ];
-    return Column(
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 28),
+      child: Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         for (final (i, row) in rows.indexed)
@@ -319,11 +352,13 @@ class _RatesArt extends StatelessWidget {
                 _GrowingBar(
                   fraction: row.$3,
                   delay: Duration(milliseconds: 90 * i),
-                  color: i == 0 ? p.routeSoft : p.cardDeep,
+                  // On the tinted plate a plate-coloured bar disappears, so
+                  // the bars are the route blue itself: one solid, two quiet.
+                  color: i == 0 ? p.route : p.route.withValues(alpha: 0.32),
                 ),
                 const SizedBox(width: 10),
                 SizedBox(
-                  width: 30,
+                  width: 38,
                   child: Text(
                     row.$2,
                     textAlign: TextAlign.end,
@@ -343,12 +378,13 @@ class _RatesArt extends StatelessWidget {
             Expanded(
               child: Text(
                 'IRS  ·  HMRC  ·  CRA  ·  ATO  ·  BMF  ·  GİB',
-                style: theme.textTheme.bodySmall,
+                style: theme.textTheme.bodySmall?.copyWith(color: p.route),
               ),
             ),
           ],
         ),
       ],
+      ),
     );
   }
 }

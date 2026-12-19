@@ -186,6 +186,10 @@ class Pill extends StatelessWidget {
       PillTone.amber => (p.amberSoft, p.amber),
       PillTone.earned => (p.cardDeep, p.earned),
       PillTone.neutral => (p.cardDeep, p.inkSoft),
+      // On the tinted plate the pills cannot use the plate's own tint, so they
+      // are cut out of it: one solid, one quiet, both readable on routeSoft.
+      PillTone.plate => (p.bright, p.route),
+      PillTone.plateQuiet => (p.route.withValues(alpha: 0.12), p.route),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -206,7 +210,7 @@ class Pill extends StatelessWidget {
   }
 }
 
-enum PillTone { neutral, route, amber, earned }
+enum PillTone { neutral, route, amber, earned, plate, plateQuiet }
 
 /// The empty state every list uses, so "nothing here" never looks broken.
 class EmptyState extends StatelessWidget {
