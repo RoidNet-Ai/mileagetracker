@@ -58,9 +58,38 @@ class Strings {
   /// same two facts joined by a separator instead of brackets, because the
   /// renderer does not mirror ASCII brackets in right-to-left text and the
   /// pair came out on the wrong sides.
-  String distanceLabel(String unit) => isolate
+  String distanceLabel(String unit) => code == 'ar'
       ? '${t('totalDistance')} بال$unit'
       : '${t('totalDistance')} ($unit)';
+
+  /// Which language the app writes in when the setting is "follow the phone"
+  /// and the phone's own language is not one this app has words for.
+  ///
+  /// The phone's language wins whenever it is one of ours. When it is not, the
+  /// region decides, so a phone set to a language we do not speak still lands
+  /// in the language of the country it is in rather than in English or in
+  /// nothing. Turkey is the case that was reported: Turkish, not blank.
+  static Locale resolve(Locale? locale, Iterable<Locale> supported) {
+    final codes = supported.map((l) => l.languageCode).toList();
+    final language = locale?.languageCode;
+    if (language != null && codes.contains(language)) return Locale(language);
+    final byRegion = regionLanguages[locale?.countryCode?.toUpperCase()];
+    if (byRegion != null && codes.contains(byRegion)) return Locale(byRegion);
+    return Locale(codes.contains('en') ? 'en' : codes.first);
+  }
+
+  /// The language of a country, used only when the phone's language is not one
+  /// the app speaks. Countries that share a language share an entry; anything
+  /// missing falls through to English.
+  static const Map<String, String> regionLanguages = {
+    'TR': 'tr', 'CY': 'tr',
+    'DE': 'de', 'AT': 'de', 'CH': 'de', 'LI': 'de',
+    'SA': 'ar', 'AE': 'ar', 'EG': 'ar', 'QA': 'ar', 'KW': 'ar', 'BH': 'ar',
+    'OM': 'ar', 'JO': 'ar', 'LB': 'ar', 'IQ': 'ar', 'SY': 'ar', 'YE': 'ar',
+    'PS': 'ar', 'LY': 'ar', 'TN': 'ar', 'DZ': 'ar', 'MA': 'ar', 'SD': 'ar',
+    'MR': 'ar', 'SO': 'ar', 'DJ': 'ar', 'KM': 'ar',
+    'US': 'en', 'GB': 'en', 'IE': 'en', 'AU': 'en', 'CA': 'en', 'NZ': 'en',
+  };
 
   /// A count of trips in the plural form this language actually uses. Arabic
   /// has three of them: one, two, three to ten, and eleven and up.

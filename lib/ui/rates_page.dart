@@ -99,17 +99,9 @@ class _CountryCard extends StatelessWidget {
                         child: Text(s.t(country.nameKey),
                             style: Theme.of(context).textTheme.titleMedium),
                       ),
-                      if (country.hasPerUnitRate && business != null)
-                        Text(
-                          Money.rate(business.rate, country.currency),
-                          style: TextStyle(
-                            fontFamily: AppType.displayFamily(false),
-                            fontSize: 26,
-                            fontWeight: AppType.displayWeight(false),
-                            color: p.route,
-                          ),
-                        )
-                      else
+                      // The figure is already the card's spine above; repeating
+                      // it here was the loudest thing on a page about sources.
+                      if (!country.hasPerUnitRate || business == null)
                         Pill(text: s.t('noRate'), tone: PillTone.amber),
                     ],
                   ),

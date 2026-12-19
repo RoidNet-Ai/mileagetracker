@@ -138,38 +138,67 @@ class _HomePageState extends State<HomePage> {
         t.startAt.month == today.month &&
         t.startAt.day == today.day);
     final todayKm = c.distanceKmOf(todayTrips);
+    // The day's distance in the unit this vehicle uses, and the unit word that
+    // agrees with that number in the current language.
+    final todayDistance =
+        c.showMiles(vehicle.countryCode) ? todayKm / kmPerMile : todayKm;
     final todayTotals = c.totalsByCurrency(todayTrips);
 
     // The hero runs edge to edge; everything else keeps the page margin.
     return ListView(
       padding: EdgeInsets.zero,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-          child: Row(
-          children: [
-            Flexible(
-              child: Pill(text: vehicle.name, tone: PillTone.route),
+        // The year's figure is the screen, not a card on it: one tinted plate
+        // from the top edge down, the vehicle and its country inside it, and
+        // the road closing it at the bottom. Everything below sits on paper.
+        Container(
+          decoration: BoxDecoration(
+            color: p.routeSoft,
+            borderRadius: const BorderRadius.vertical(
+              bottom: Radius.circular(30),
             ),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Pill(text: s.t(country.nameKey), tone: PillTone.neutral),
-            ),
-            const SizedBox(width: 4),
-            IconButton(
-              tooltip: s.t('vehicle'),
-              onPressed: () => openVehiclePicker(context),
-              icon: Icon(Icons.swap_horiz, color: p.inkSoft),
-            ),
-          ],
           ),
-        ),
-        RouteHero(
-          headline: headline,
-          caption: heroCaption,
-          progress: _yearProgress(yearKm, vehicle.countryCode),
-          running: running != null,
-          settle: '$headline|$yearDistance|${vehicle.id}',
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 10, 0),
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Pill(
+                        text: vehicle.name,
+                        tone: PillTone.plate,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Pill(
+                        text: s.t(country.nameKey),
+                        tone: PillTone.plateQuiet,
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    IconButton(
+                      tooltip: s.t('vehicle'),
+                      onPressed: () => openVehiclePicker(context),
+                      icon: Icon(Icons.swap_horiz, color: p.route),
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(
+                width: double.infinity,
+                child: RouteHero(
+                headline: headline,
+                caption: heroCaption,
+                progress: _yearProgress(yearKm, vehicle.countryCode),
+                running: running != null,
+                plate: true,
+                settle: '$headline|$yearDistance|${vehicle.id}',
+              ),
+              ),
+            ],
+          ),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -195,22 +224,42 @@ class _HomePageState extends State<HomePage> {
               ? _runningCard(context, c, s, running)
               : _startButton(context, c, s, vehicle),
         ),
-        const SizedBox(height: 18),
-        SectionCard(
-          title: s.t('todayTotal'),
+        const SizedBox(height: 20),
+        // Today is a band on the paper, not another card: one hairline above
+        // it, a label, two figures, the week. The screen then has two levels
+        // instead of a stack of identical boxes.
+        Container(
+          padding: const EdgeInsets.only(top: 14),
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: p.line)),
+          ),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Text(
+                s.t('todayTotal'),
+                style: Theme.of(context)
+                    .textTheme
+                    .labelMedium
+                    ?.copyWith(color: p.inkSoft, letterSpacing: 0.6),
+              ),
+              const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(
                     child: EarnedSettle(
                       trigger: todayTrips.length,
                       child: AnimatedFigure(
-                        value: c.showMiles(vehicle.countryCode)
-                            ? todayKm / kmPerMile
-                            : todayKm,
+                        value: todayDistance,
                         format: (v) => Money.number(v, s.code),
-                        label: s.distanceLabel(unit),
+                        // "Distance (mi)" read like a form field label. The
+                        // figure carries the unit itself, in the smaller size,
+                        // and the caption is just the word.
+                        label: s.t('distance'),
+                        unit: s.unitFor(
+                          todayDistance,
+                          miles: c.showMiles(vehicle.countryCode),
+                        ),
                       ),
                     ),
                   ),
@@ -245,7 +294,7 @@ class _HomePageState extends State<HomePage> {
             ],
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 18),
         _recent(context, c, s),
         const SizedBox(height: 24),
             ],

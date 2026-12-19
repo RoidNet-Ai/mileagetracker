@@ -74,6 +74,9 @@ class _MileageAppState extends State<MileageApp>
             darkTheme: AppTheme.build(Brightness.dark, arabic: language == 'ar'),
             locale: chosen,
             supportedLocales: Strings.supported.map(Locale.new).toList(),
+            // Follow the phone, but never to nothing: a phone whose language
+            // the app does not speak lands on the language of its region.
+            localeResolutionCallback: Strings.resolve,
             // The plural list also declares the Cupertino delegate, without
             // which every locale but English warns at startup.
             localizationsDelegates: GlobalMaterialLocalizations.delegates,

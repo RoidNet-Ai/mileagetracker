@@ -233,6 +233,7 @@ class AnimatedFigure extends StatelessWidget {
     required this.label,
     this.color,
     this.size = 26,
+    this.unit,
   });
 
   final double value;
@@ -241,16 +242,45 @@ class AnimatedFigure extends StatelessWidget {
   final Color? color;
   final double size;
 
+  /// A unit word set beside the figure, smaller, so the number stays the
+  /// figure and the caption stays a caption.
+  final String? unit;
+
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        AnimatedNumber(
-          value: value,
-          format: format,
-          style: figureStyle(context, size: size, color: color ?? p.ink),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Flexible(
+              child: AnimatedNumber(
+                value: value,
+                format: format,
+                style: figureStyle(context, size: size, color: color ?? p.ink),
+              ),
+            ),
+            if (unit != null)
+              Flexible(
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 5),
+                  child: Text(
+                    unit!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: figureStyle(
+                      context,
+                      size: size * 0.52,
+                      color: p.inkSoft,
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
         const SizedBox(height: 4),
         Text(label, style: Theme.of(context).textTheme.bodySmall),

@@ -8,7 +8,6 @@ import '../data/models.dart';
 import '../data/providers.dart';
 import '../rates/rate_data.dart';
 import '../report/logbook.dart';
-import 'artwork.dart';
 import 'motion.dart';
 import 'widgets.dart';
 
@@ -145,7 +144,6 @@ class _TripsPageState extends State<TripsPage> {
       for (final entry in byDay.entries)
         entry.key: entry.value.fold<double>(0, (sum, t) => sum + t.effectiveKm),
     };
-    final longestDay = dayKm.values.fold<double>(0, (a, b) => a > b ? a : b);
 
     return Column(
       children: [
@@ -205,21 +203,40 @@ class _TripsPageState extends State<TripsPage> {
                         padding: const EdgeInsets.only(top: 14, bottom: 6),
                         child: Row(
                           children: [
+                            Flexible(
+                              child: Text(
+                                _dayLabel(s, entry.value.first.startAt),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .labelMedium
+                                    ?.copyWith(
+                                      color: AppPalette.of(context).inkSoft,
+                                      letterSpacing: 0.8,
+                                    ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            const Spacer(),
+                            // The day's own distance, in the same place on
+                            // every header. The glyph that used to sit here
+                            // read as a slider, which it never was.
                             Text(
-                              _dayLabel(s, entry.value.first.startAt),
+                              '${Money.number(
+                                entry.value.first.unit == unitMiles
+                                    ? (dayKm[entry.key] ?? 0) / kmPerMile
+                                    : (dayKm[entry.key] ?? 0),
+                                s.code,
+                              )} ${entry.value.first.unit == unitMiles ? s.t('mi') : s.t('km')}',
+                              maxLines: 1,
+                              softWrap: false,
                               style: Theme.of(context)
                                   .textTheme
                                   .labelMedium
                                   ?.copyWith(
                                     color: AppPalette.of(context).inkSoft,
-                                    letterSpacing: 0.8,
                                   ),
-                            ),
-                            const SizedBox(width: 10),
-                            DayGlyph(
-                              fraction: longestDay == 0
-                                  ? 0
-                                  : (dayKm[entry.key] ?? 0) / longestDay,
                             ),
                           ],
                         ),

@@ -20,6 +20,7 @@ class RouteHero extends StatelessWidget {
     required this.progress,
     this.running = false,
     this.settle,
+    this.plate = false,
   });
 
   final String headline;
@@ -33,11 +34,16 @@ class RouteHero extends StatelessWidget {
   /// switched, a language chosen. Nothing loops.
   final Object? settle;
 
+  /// True when the hero is drawn on the tinted plate that runs to the top of
+  /// the screen: the road is then cut out of the plate in white rather than
+  /// drawn on paper, so it stays a road and not a smudge.
+  final bool plate;
+
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
     return SizedBox(
-      height: 250,
+      height: plate ? 208 : 250,
       child: TweenAnimationBuilder<double>(
         tween: Tween<double>(begin: 0, end: progress.clamp(0.0, 1.0)),
         duration: Motion.of(context, Motion.travel),
@@ -47,6 +53,10 @@ class RouteHero extends StatelessWidget {
             line: p.line,
             route: p.route,
             marker: running ? p.amber : p.earned,
+            plate: plate,
+            roadColor: plate ? p.bright : null,
+            dashColor: plate ? p.routeSoft : null,
+            travelledColor: plate ? p.route.withValues(alpha: 0.55) : null,
             progress: travelled,
             // The year starts at the right in Arabic, so the travelled part of
             // the road and the marker have to run right to left with it.
@@ -67,7 +77,7 @@ class RouteHero extends StatelessWidget {
                   fontFamily: AppType.displayFamily(
                     Localizations.localeOf(context).languageCode == 'ar',
                   ),
-                  fontSize: 52,
+                  fontSize: plate ? 46 : 52,
                   height: 1.02,
                   fontWeight: AppType.displayWeight(
                     Localizations.localeOf(context).languageCode == 'ar',
@@ -95,6 +105,10 @@ class _RoutePainter extends CustomPainter {
     required this.marker,
     required this.progress,
     this.mirrored = false,
+    this.plate = false,
+    this.roadColor,
+    this.dashColor,
+    this.travelledColor,
   });
 
   final Color line;
@@ -102,6 +116,10 @@ class _RoutePainter extends CustomPainter {
   final Color marker;
   final double progress;
   final bool mirrored;
+  final bool plate;
+  final Color? roadColor;
+  final Color? dashColor;
+  final Color? travelledColor;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -109,7 +127,7 @@ class _RoutePainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 18
       ..strokeCap = StrokeCap.round
-      ..color = line.withValues(alpha: 0.7);
+      ..color = roadColor ?? line.withValues(alpha: 0.7);
 
     // The road itself runs past both edges so it reads as a road rather than
     // a line that stops, but the marker is measured on an inset copy of the
@@ -142,14 +160,14 @@ class _RoutePainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 18
         ..strokeCap = StrokeCap.round
-        ..color = route.withValues(alpha: 0.20),
+        ..color = travelledColor ?? route.withValues(alpha: 0.20),
     );
 
     // Dashes down the middle of the road, so it reads as a road and not a line.
     final dash = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2
-      ..color = Colors.white.withValues(alpha: 0.85);
+      ..color = dashColor ?? Colors.white.withValues(alpha: 0.85);
     for (var d = 0.0; d < metric.length; d += 26) {
       final start = metric.getTangentForOffset(d);
       final end = metric.getTangentForOffset(math.min(d + 12, metric.length));
@@ -182,7 +200,8 @@ class _RoutePainter extends CustomPainter {
   bool shouldRepaint(_RoutePainter old) =>
       old.progress != progress ||
       old.marker != marker ||
-      old.mirrored != mirrored;
+      old.mirrored != mirrored ||
+      old.plate != plate;
 }
 
 
