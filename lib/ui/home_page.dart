@@ -57,7 +57,15 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _start(AppController c) async {
     final odo = double.tryParse(_odometer.text.replaceAll(',', '.'));
-    await c.startTrip(odometer: odo);
+    final v = c.currentVehicle;
+    // The reading is stored as typed, with the unit the field was labelled
+    // with, so a mile is never silently recorded as a kilometre.
+    await c.startTrip(
+      odometer: odo,
+      unit: v == null
+          ? unitKm
+          : (c.showMiles(v.countryCode) ? unitMiles : unitKm),
+    );
     _odometer.clear();
     if (mounted) setState(() {});
   }
@@ -481,7 +489,8 @@ class _SaveTripSheetState extends State<SaveTripSheet> {
     final trip = widget.trip.copyWith(
       endAt: DateTime.now(),
       endOdometer: endOdo,
-      distanceKm: typed,
+      // Exactly what was typed, in the unit the field showed.
+      distance: typed,
       purpose: _purpose,
       categoryId: _category,
       client: _client.text.trim(),
@@ -499,10 +508,6 @@ class _SaveTripSheetState extends State<SaveTripSheet> {
     final c = AppScope.of(context);
     final s = Strings.of(context);
     final p = AppPalette.of(context);
-    final vehicle = c.vehicles.firstWhere(
-      (v) => v.id == widget.trip.vehicleId,
-      orElse: () => c.vehicles.first,
-    );
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: Container(
@@ -527,8 +532,11 @@ class _SaveTripSheetState extends State<SaveTripSheet> {
                           const TextInputType.numberWithOptions(decimal: true),
                       decoration: InputDecoration(
                         labelText: s.t('odometerEnd'),
-                        suffixText:
-                            c.showMiles(vehicle.countryCode) ? s.t('mi') : s.t('km'),
+                        // The unit the trip was opened in, which is the unit
+                        // this reading will be stored in.
+                        suffixText: widget.trip.unit == unitMiles
+                            ? s.t('mi')
+                            : s.t('km'),
                       ),
                     ),
                   ),
@@ -540,8 +548,9 @@ class _SaveTripSheetState extends State<SaveTripSheet> {
                           const TextInputType.numberWithOptions(decimal: true),
                       decoration: InputDecoration(
                         labelText: s.t('distance'),
-                        suffixText:
-                            c.showMiles(vehicle.countryCode) ? s.t('mi') : s.t('km'),
+                        suffixText: widget.trip.unit == unitMiles
+                            ? s.t('mi')
+                            : s.t('km'),
                       ),
                     ),
                   ),

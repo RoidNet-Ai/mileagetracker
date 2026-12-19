@@ -97,6 +97,17 @@ are claimed from receipts with 70% of the running costs deductible (GVK 40/5 and
 and special consumption tax on a purchase, and depreciation bases of 1,380,000
 and 2,600,000 lira. The app ships those limits and no invented rate.
 
+## The unit a number was typed in
+
+A reading is stored exactly as it was typed, with the unit it was typed in
+(`Trip.unit` and `PeriodReading.unit`, `mi` or `km`), and is never overwritten by
+a converted value: a log has to show what the odometer showed. Conversion
+happens only in the arithmetic that prices a trip, which is why
+`Trip.effectiveDistance` is the recorded number and `Trip.effectiveKm` is that
+number in kilometres. A driver in the United States types 100 into a field
+marked `mi`, sees 100 `mi` back on the trip, in the CSV and on the page, and the
+trip is priced as 160.934 kilometres.
+
 ## Deliberate choices
 
 - The log is one JSON document, written atomically with the previous version

@@ -1,21 +1,22 @@
 ﻿Date,Start,End,Vehicle,Country,Purpose,Category,Client,Destination,Reason,Distance,Unit,Distance (km),Odometer start,Odometer end,Rate period,Amount,Currency,Odometer photo,Note
-2026-12-14,08:15,08:52,Hilux,AU,business,delivery,DoorDash,Northwind depot,Delivered the order,25.6,km,25.6,41260,41285.6,2026-07-01 to 2027-06-30,23.30,AUD,,Delivered the order
-2026-12-14,12:15,12:52,Hilux,AU,business,delivery,DoorDash,,,11.6,km,11.6,41290,41301.6,2026-07-01 to 2027-06-30,10.52,AUD,,
-2026-12-14,17:15,17:52,Hilux,AU,business,rideshare,Uber,Northwind depot,Delivered the order,21.7,km,21.7,41320,41341.7,2026-07-01 to 2027-06-30,19.73,AUD,,Delivered the order
-2026-12-15,09:15,09:52,Hilux,AU,business,rideshare,Uber,Northwind depot,Delivered the order,16.4,km,16.4,41350,41366.4,2026-07-01 to 2027-06-30,14.93,AUD,,Delivered the order
-2026-12-15,19:15,19:52,Hilux,AU,personal,personal,,Northwind depot,Delivered the order,7.5,km,7.5,41380,41387.5,,,,,Delivered the order
-2026-12-16,07:15,07:52,Hilux,AU,business,sales,Acme Supplies,Northwind depot,Delivered the order,36.2,km,36.2,41410,41446.2,2026-07-01 to 2027-06-30,32.97,AUD,,Delivered the order
-2026-12-17,10:15,10:52,Hilux,AU,business,sales,Acme Supplies,Northwind depot,Delivered the order,14.1,km,14.1,41440,41454.1,2026-07-01 to 2027-06-30,12.84,AUD,,Delivered the order
-2026-12-18,06:15,06:52,Hilux,AU,business,delivery,DoorDash,Northwind depot,Delivered the order,44.4,km,44.4,41470,41514.4,2026-07-01 to 2027-06-30,40.43,AUD,,Delivered the order
-2026-12-18,15:15,15:52,Hilux,AU,commute,commute,,Northwind depot,Delivered the order,5.8,km,5.8,41500,41505.8,,,,,Delivered the order
+2026-08-03,08:00,09:00,Hilux,AU,business,delivery,Northwind,Northwind depot,Delivered the order,30.0,km,30.0,88600,88630,2026-07-01 to 2027-06-30,27.30,AUD,,Delivered the order
+2026-08-04,09:00,10:00,Hilux,AU,business,delivery,Northwind,,,31.0,km,31.0,88640,88671,2026-07-01 to 2027-06-30,28.21,AUD,,
+2026-08-05,10:00,11:00,Hilux,AU,business,delivery,Northwind,Northwind depot,Delivered the order,32.0,km,32.0,88680,88712,2026-07-01 to 2027-06-30,29.12,AUD,,Delivered the order
+2026-08-06,11:00,12:00,Hilux,AU,business,delivery,Northwind,Northwind depot,Delivered the order,33.0,km,33.0,88720,88753,2026-07-01 to 2027-06-30,30.03,AUD,,Delivered the order
+2026-08-07,12:00,13:00,Hilux,AU,personal,personal,Northwind,Northwind depot,Delivered the order,34.0,km,34.0,88760,88794,,,,,Delivered the order
+2026-08-08,13:00,14:00,Hilux,AU,business,delivery,Northwind,Northwind depot,Delivered the order,35.0,km,35.0,88800,88835,2026-07-01 to 2027-06-30,31.85,AUD,,Delivered the order
+2026-08-09,14:00,15:00,Hilux,AU,business,delivery,Northwind,Northwind depot,Delivered the order,36.0,km,36.0,88840,88876,2026-07-01 to 2027-06-30,32.76,AUD,,Delivered the order
+2026-08-10,15:00,16:00,Hilux,AU,business,delivery,Northwind,Northwind depot,Delivered the order,37.0,km,37.0,88880,88917,2026-07-01 to 2027-06-30,33.67,AUD,,Delivered the order
+2026-08-11,16:00,17:00,Hilux,AU,business,delivery,Northwind,Northwind depot,Delivered the order,38.0,km,38.0,88920,88958,2026-07-01 to 2027-06-30,34.58,AUD,,Delivered the order
 
 Period record,Hilux
 Period start,2026-07-01,88410
-Period end,2026-12-31,92160
+Period end,2026-09-30,92160
 Period distance (km),3750.0
-Work-related distance (km),170.0
-Business use %,4.5
-Logbook journeys,7
+Work-related distance (km),272.0
+Business use %,7.3
+Journeys outside the period,0
+Logbook journeys,8
 Logbook journeys missing a detail,1
 
-Total,154.72,AUD
+Total,247.52,AUD

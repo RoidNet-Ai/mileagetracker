@@ -1,3 +1,16 @@
+/// One international mile in kilometres. The trip keeps the number the driver
+/// typed, in the unit it was typed in, so this is the only place a mile becomes
+/// a kilometre.
+const double kmPerMile = 1.609344;
+
+/// The units a reading can be typed in.
+const String unitMiles = 'mi';
+const String unitKm = 'km';
+
+/// Whether a country's meters read miles. Only the two this build ships do.
+bool countryReadsMiles(String countryCode) =>
+    countryCode == 'US' || countryCode == 'GB';
+
 /// The purpose a trip is logged under. Only [business], [medical], [moving],
 /// [charity] and [commute] have a published rate in any of the countries this
 /// build ships; [personal] is never claimable and is kept so the log is a
@@ -125,6 +138,7 @@ class PeriodReading {
     required this.startOdometer,
     required this.end,
     required this.endOdometer,
+    this.unit = unitKm,
   });
 
   final String id;
@@ -134,9 +148,19 @@ class PeriodReading {
   final DateTime end;
   final double endOdometer;
 
-  /// What the meter moved over the period. The tax share is claimed distance
-  /// divided by this, so the two figures have to come from the same source.
+  /// The unit the two readings were typed in. Kept as typed: a log has to show
+  /// what the meter showed, so the reading is the record and the conversion is
+  /// arithmetic.
+  final String unit;
+
+  /// What the meter moved over the period, in the unit it was read in. The tax
+  /// share is claimed distance divided by this, so the two figures have to come
+  /// from the same source.
   double get distance => endOdometer - startOdometer;
+
+  /// The same distance in kilometres, which is the unit every rate and every
+  /// percentage in this app is computed in.
+  double get distanceKm => unit == unitMiles ? distance * kmPerMile : distance;
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -145,6 +169,7 @@ class PeriodReading {
         'startOdometer': startOdometer,
         'end': end.toIso8601String(),
         'endOdometer': endOdometer,
+        'unit': unit,
       };
 
   factory PeriodReading.fromJson(Map<String, dynamic> j) => PeriodReading(
@@ -154,6 +179,9 @@ class PeriodReading {
         startOdometer: ((j['startOdometer'] as num?) ?? 0).toDouble(),
         end: DateTime.parse(j['end'] as String).toLocal(),
         endOdometer: ((j['endOdometer'] as num?) ?? 0).toDouble(),
+        // A reading written before the unit was kept was treated as
+        // kilometres, so that is what it stays.
+        unit: (j['unit'] as String?) ?? unitKm,
       );
 }
 
@@ -168,14 +196,18 @@ class Trip {
     this.endAt,
     this.startOdometer,
     this.endOdometer,
-    this.distanceKm = 0,
+    double? distance,
+    double? distanceKm,
+    this.unit = unitKm,
     this.client = '',
     this.note = '',
     this.photoPath,
     this.fromAddress = '',
     this.toAddress = '',
     this.running = false,
-  });
+  })  : assert(distance == null || distanceKm == null,
+            'give the distance once, in the unit it was typed in'),
+        distance = distance ?? distanceKm ?? 0;
 
   final String id;
   final String vehicleId;
@@ -190,7 +222,14 @@ class Trip {
   final DateTime? endAt;
   final double? startOdometer;
   final double? endOdometer;
-  final double distanceKm;
+
+  /// The distance exactly as the driver typed it, in [unit]. A mile is never
+  /// turned into a kilometre here: a legal log has to show what was entered,
+  /// and the conversion belongs to the arithmetic that prices the trip.
+  final double distance;
+
+  /// The unit [distance] and the two odometer readings are in.
+  final String unit;
   final String client;
   final String note;
   final String? photoPath;
@@ -201,14 +240,26 @@ class Trip {
   Duration get duration =>
       (endAt ?? DateTime.now()).difference(startAt);
 
-  /// The distance that counts: an odometer pair wins over a typed distance,
-  /// because the odometer is the thing the driver actually read.
-  double get effectiveKm {
+  /// The distance that counts, in the unit the trip was recorded in: an
+  /// odometer pair wins over a typed distance, because the odometer is the
+  /// thing the driver actually read.
+  double get effectiveDistance {
     if (startOdometer != null && endOdometer != null && endOdometer! > startOdometer!) {
       return endOdometer! - startOdometer!;
     }
-    return distanceKm;
+    return distance;
   }
+
+  /// The same distance in kilometres, which is what every rate, threshold and
+  /// percentage in this app is computed in.
+  double get effectiveKm =>
+      unit == unitMiles ? effectiveDistance * kmPerMile : effectiveDistance;
+
+  /// The odometer pair in kilometres, for the arithmetic that needs it.
+  double? get startOdometerKm =>
+      startOdometer == null ? null : (unit == unitMiles ? startOdometer! * kmPerMile : startOdometer);
+  double? get endOdometerKm =>
+      endOdometer == null ? null : (unit == unitMiles ? endOdometer! * kmPerMile : endOdometer);
 
   Trip copyWith({
     String? vehicleId,
@@ -219,7 +270,8 @@ class Trip {
     DateTime? endAt,
     double? startOdometer,
     double? endOdometer,
-    double? distanceKm,
+    double? distance,
+    String? unit,
     String? client,
     String? note,
     String? photoPath,
@@ -240,7 +292,8 @@ class Trip {
         startOdometer:
             startOdometer ?? (clearOdometers ? null : this.startOdometer),
         endOdometer: endOdometer ?? (clearOdometers ? null : this.endOdometer),
-        distanceKm: distanceKm ?? this.distanceKm,
+        distance: distance ?? this.distance,
+        unit: unit ?? this.unit,
         client: client ?? this.client,
         note: note ?? this.note,
         photoPath: photoPath ?? this.photoPath,
@@ -259,7 +312,8 @@ class Trip {
         'endAt': endAt?.toIso8601String(),
         'startOdometer': startOdometer,
         'endOdometer': endOdometer,
-        'distanceKm': distanceKm,
+        'distance': distance,
+        'unit': unit,
         'client': client,
         'note': note,
         'photoPath': photoPath,
@@ -280,7 +334,14 @@ class Trip {
             : DateTime.parse(j['endAt'] as String).toLocal(),
         startOdometer: (j['startOdometer'] as num?)?.toDouble(),
         endOdometer: (j['endOdometer'] as num?)?.toDouble(),
-        distanceKm: ((j['distanceKm'] as num?) ?? 0).toDouble(),
+        distance: ((j['distance'] as num?) ?? (j['distanceKm'] as num?) ?? 0)
+            .toDouble(),
+        // A record written before the unit was kept was typed in the unit its
+        // country uses, which is what the field was labelled with at the time.
+        unit: (j['unit'] as String?) ??
+            (countryReadsMiles((j['countryCode'] as String?) ?? '')
+                ? unitMiles
+                : unitKm),
         client: (j['client'] as String?) ?? '',
         note: (j['note'] as String?) ?? '',
         photoPath: j['photoPath'] as String?,

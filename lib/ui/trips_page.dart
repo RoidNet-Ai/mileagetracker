@@ -34,7 +34,6 @@ class TripRow extends StatelessWidget {
     final p = AppPalette.of(context);
     final quote = c.quoteFor(trip);
     final vehicle = c.vehicles.where((v) => v.id == trip.vehicleId).firstOrNull;
-    final country = trip.countryCode;
     final time =
         '${trip.startAt.hour.toString().padLeft(2, '0')}:${trip.startAt.minute.toString().padLeft(2, '0')}';
 
@@ -80,8 +79,8 @@ class TripRow extends StatelessWidget {
                   Text(
                     [
                       bidiIsolated(
-                        '${Money.number(c.distanceIn(trip.effectiveKm, country), s.code)} '
-                        '${s.unitFor(c.distanceIn(trip.effectiveKm, country), miles: c.showMiles(country))}',
+                        '${Money.number(trip.effectiveDistance, s.code)} '
+                        '${s.unitFor(trip.effectiveDistance, miles: trip.unit == unitMiles)}',
                       ),
                       if (trip.client.trim().isNotEmpty) trip.client,
                       if (vehicle != null) vehicle.name,
@@ -282,7 +281,7 @@ class TripEditorSheet extends StatefulWidget {
 
 class _TripEditorSheetState extends State<TripEditorSheet> {
   late final TextEditingController _km =
-      TextEditingController(text: widget.trip.distanceKm.toStringAsFixed(1));
+      TextEditingController(text: widget.trip.effectiveDistance.toStringAsFixed(1));
   late final TextEditingController _client =
       TextEditingController(text: widget.trip.client);
   late final TextEditingController _note = TextEditingController(text: widget.trip.note);
@@ -344,14 +343,7 @@ class _TripEditorSheetState extends State<TripEditorSheet> {
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(
                 labelText: s.t('distance'),
-                suffixText:
-                    s.unitFor(
-                      widget.controller.distanceIn(
-                        widget.trip.effectiveKm,
-                        country.code,
-                      ),
-                      miles: widget.controller.showMiles(country.code),
-                    ),
+                suffixText: widget.trip.unit == unitMiles ? s.t('mi') : s.t('km'),
               ),
             ),
             const SizedBox(height: 12),
@@ -363,13 +355,7 @@ class _TripEditorSheetState extends State<TripEditorSheet> {
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(
                 labelText: s.t('odometerStart'),
-                suffixText: s.unitFor(
-                  widget.controller.distanceIn(
-                    widget.trip.effectiveKm,
-                    country.code,
-                  ),
-                  miles: widget.controller.showMiles(country.code),
-                ),
+                suffixText: widget.trip.unit == unitMiles ? s.t('mi') : s.t('km'),
               ),
             ),
             const SizedBox(height: 12),
@@ -378,13 +364,7 @@ class _TripEditorSheetState extends State<TripEditorSheet> {
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(
                 labelText: s.t('odometerEnd'),
-                suffixText: s.unitFor(
-                  widget.controller.distanceIn(
-                    widget.trip.effectiveKm,
-                    country.code,
-                  ),
-                  miles: widget.controller.showMiles(country.code),
-                ),
+                suffixText: widget.trip.unit == unitMiles ? s.t('mi') : s.t('km'),
               ),
             ),
             const SizedBox(height: 12),
@@ -487,8 +467,8 @@ class _TripEditorSheetState extends State<TripEditorSheet> {
                 Expanded(
                   child: FilledButton(
                     onPressed: () async {
-                      final km = double.tryParse(_km.text.replaceAll(',', '.')) ??
-                          widget.trip.distanceKm;
+                      final typed = double.tryParse(_km.text.replaceAll(',', '.')) ??
+                          widget.trip.effectiveDistance;
                       final destination = _destination.text.trim();
                       final reason = _note.text.trim();
                       // The ATO logbook is the reason these two are asked
@@ -509,7 +489,7 @@ class _TripEditorSheetState extends State<TripEditorSheet> {
                       final startOdo = _odoValue(_odoStart.text);
                       final endOdo = _odoValue(_odoEnd.text);
                       await widget.controller.updateTrip(widget.trip.copyWith(
-                        distanceKm: km,
+                        distance: typed,
                         startOdometer: startOdo,
                         endOdometer: endOdo,
                         clearOdometers: true,

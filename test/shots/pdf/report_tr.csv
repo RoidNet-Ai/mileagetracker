@@ -1,12 +1,12 @@
 ﻿Date,Start,End,Vehicle,Country,Purpose,Category,Client,Destination,Reason,Distance,Unit,Distance (km),Odometer start,Odometer end,Rate period,Amount,Currency,Odometer photo,Note
-2026-12-14,08:15,08:52,Transit Van,US,business,delivery,DoorDash,,,15.9,mi,25.6,41260,41285.6,2026-07-01 to 2026-12-31,12.09,USD,,
-2026-12-14,12:15,12:52,Transit Van,US,business,delivery,DoorDash,,,7.2,mi,11.6,41290,41301.6,2026-07-01 to 2026-12-31,5.46,USD,,
-2026-12-14,17:15,17:52,Transit Van,US,business,rideshare,Uber,,,13.5,mi,21.7,41320,41341.7,2026-07-01 to 2026-12-31,10.24,USD,yes,
-2026-12-15,09:15,09:52,Transit Van,US,business,rideshare,Uber,,,10.2,mi,16.4,41350,41366.4,2026-07-01 to 2026-12-31,7.75,USD,,
-2026-12-15,19:15,19:52,Transit Van,US,personal,personal,,,,4.6,mi,7.5,41380,41387.5,,,,,
-2026-12-16,07:15,07:52,Transit Van,US,business,sales,Acme Supplies,,,22.5,mi,36.2,41410,41446.2,2026-07-01 to 2026-12-31,17.11,USD,yes,
-2026-12-17,10:15,10:52,Transit Van,US,business,sales,Acme Supplies,,,8.8,mi,14.1,41440,41454.1,2026-07-01 to 2026-12-31,6.66,USD,,
-2026-12-18,06:15,06:52,Transit Van,US,business,delivery,DoorDash,,,27.6,mi,44.4,41470,41514.4,2026-07-01 to 2026-12-31,20.98,USD,,
-2026-12-18,15:15,15:52,Transit Van,US,commute,commute,,,,3.6,mi,5.8,41500,41505.8,,,,,
+2026-12-14,08:15,08:52,Transit Van,US,business,delivery,DoorDash,,,25.6,mi,41.2,25618,25643.6,2026-07-01 to 2026-12-31,19.46,USD,,
+2026-12-14,12:15,12:52,Transit Van,US,business,delivery,DoorDash,,,11.6,mi,18.6,25636,25647.6,2026-07-01 to 2026-12-31,8.78,USD,,
+2026-12-14,17:15,17:52,Transit Van,US,business,rideshare,Uber,,,21.7,mi,34.9,25654,25675.7,2026-07-01 to 2026-12-31,16.48,USD,yes,
+2026-12-15,09:15,09:52,Transit Van,US,business,rideshare,Uber,,,16.4,mi,26.4,25672,25688.4,2026-07-01 to 2026-12-31,12.47,USD,,
+2026-12-15,19:15,19:52,Transit Van,US,personal,personal,,,,7.5,mi,12.0,25690,25697.5,,,,,
+2026-12-16,07:15,07:52,Transit Van,US,business,sales,Acme Supplies,,,36.2,mi,58.3,25708,25744.2,2026-07-01 to 2026-12-31,27.53,USD,yes,
+2026-12-17,10:15,10:52,Transit Van,US,business,sales,Acme Supplies,,,14.1,mi,22.7,25726,25740.1,2026-07-01 to 2026-12-31,10.72,USD,,
+2026-12-18,06:15,06:52,Transit Van,US,business,delivery,DoorDash,,,44.4,mi,71.5,25744,25788.4,2026-07-01 to 2026-12-31,33.77,USD,,
+2026-12-18,15:15,15:52,Transit Van,US,commute,commute,,,,5.8,mi,9.4,25762,25767.8,,,,,
 
-Total,80.29,USD
+Total,129.21,USD

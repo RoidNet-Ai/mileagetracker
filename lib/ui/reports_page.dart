@@ -257,10 +257,9 @@ class _ReportSheet extends StatelessWidget {
     final s = Strings.of(context);
     final p = AppPalette.of(context);
     final totals = controller.totalsByCurrency(trips);
-    final km = controller.distanceKmOf(trips);
-    final miles = controller.rangeUsesMiles(trips);
-    final distance =
-        trips.isEmpty ? 0.0 : controller.distanceIn(km, trips.first.countryCode);
+    final range = controller.rangeDistance(trips);
+    final miles = range.miles;
+    final distance = range.value;
     final shown = trips.take(_shown).toList();
     final rest = trips.length - shown.length;
     final summary = [
@@ -275,6 +274,27 @@ class _ReportSheet extends StatelessWidget {
 
     final boundary = ReportBuilder(controller).boundaryReadings(trips, from, to);
     final coversCanada = trips.any((t) => t.countryCode == 'CA');
+    // Journeys that fall outside the period their vehicle's meter covers. The
+    // page says so, because a log that prints them as if they were inside is
+    // the first thing an accountant queries.
+    final outside = <String>[];
+    for (final (_, r) in boundary.recorded) {
+      final country = controller.vehicles
+              .where((v) => v.id == r.vehicleId)
+              .map((v) => v.countryCode)
+              .firstOrNull ??
+          'CA';
+      final use = periodUse(
+        trips: trips.where((t) => t.vehicleId == r.vehicleId).toList(),
+        countryCode: country,
+        reading: r,
+      );
+      if (use.outsidePeriodJourneys > 0) {
+        outside.add(s.t('journeysOutsidePeriod', {
+          'count': '${use.outsidePeriodJourneys}',
+        }));
+      }
+    }
 
     final cell = Theme.of(context).textTheme.bodySmall?.copyWith(
           fontSize: 8,
@@ -388,11 +408,8 @@ class _ReportSheet extends StatelessWidget {
                       column(t.client, 17),
                       column(
                         bidiIsolated(
-                          '${Money.number(controller.distanceIn(t.effectiveKm, t.countryCode), s.code)} '
-                          '${s.unitFor(
-                            controller.distanceIn(t.effectiveKm, t.countryCode),
-                            miles: controller.showMiles(t.countryCode),
-                          )}',
+                          '${Money.number(t.effectiveDistance, s.code)} '
+                          '${s.unitFor(t.effectiveDistance, miles: t.unit == unitMiles)}',
                         ),
                         19,
                         end: true,
@@ -439,6 +456,11 @@ class _ReportSheet extends StatelessWidget {
                 if (coversCanada && boundary.missing.isNotEmpty)
                   Text(
                     s.t('periodReadingMissing'),
+                    style: cell?.copyWith(fontSize: 8.5, color: p.inkSoft),
+                  ),
+                for (final line in outside)
+                  Text(
+                    line,
                     style: cell?.copyWith(fontSize: 8.5, color: p.inkSoft),
                   ),
               ],
@@ -570,6 +592,18 @@ class _PeriodReadingsCardState extends State<_PeriodReadingsCard> {
     });
   }
 
+  /// The unit the two fields are labelled with: the vehicle's own, which is
+  /// the unit the meter is read in and the unit the readings are stored in.
+  String get _unit {
+    final id = _vehicleId;
+    final vehicle = widget.controller.vehicles
+        .where((v) => v.id == id)
+        .firstOrNull;
+    return vehicle != null && countryReadsMiles(vehicle.countryCode)
+        ? unitMiles
+        : unitKm;
+  }
+
   Future<void> _save() async {
     final s = widget.s;
     final id = _vehicleId;
@@ -597,6 +631,7 @@ class _PeriodReadingsCardState extends State<_PeriodReadingsCard> {
       startOdometer: a,
       end: DateTime(_endDate.year, _endDate.month, _endDate.day),
       endOdometer: b,
+      unit: _unit,
     ));
     if (!mounted) return;
     setState(() {
@@ -697,6 +732,7 @@ class _PeriodReadingsCardState extends State<_PeriodReadingsCard> {
             decoration: InputDecoration(
               isDense: true,
               labelText: s.t('odometerStart'),
+              suffixText: _unit == unitMiles ? s.t('mi') : s.t('km'),
             ),
             onChanged: (_) {
               if (_saved) setState(() => _saved = false);
@@ -709,6 +745,7 @@ class _PeriodReadingsCardState extends State<_PeriodReadingsCard> {
             decoration: InputDecoration(
               isDense: true,
               labelText: s.t('odometerEnd'),
+              suffixText: _unit == unitMiles ? s.t('mi') : s.t('km'),
             ),
             onChanged: (_) {
               if (_saved) setState(() => _saved = false);

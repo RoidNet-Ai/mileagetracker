@@ -29,7 +29,7 @@ class AtoLogbook {
     if (trip.note.trim().isEmpty) missing.add('reason');
     if (trip.startOdometer == null) missing.add('odometerStart');
     if (trip.endOdometer == null) missing.add('odometerEnd');
-    if (trip.effectiveKm <= 0) missing.add('distance');
+    if (trip.effectiveDistance <= 0) missing.add('distance');
     return missing;
   }
 
@@ -43,6 +43,24 @@ class AtoLogbook {
 /// is what both the ATO logbook and the CRA record ask for; without them the
 /// total falls back to the logged trips and the report says so rather than
 /// presenting a guess as the meter's reading.
+/// Whether a journey falls outside the period whose two odometer readings the
+/// person recorded: by its date, or by either of its own readings. A log that
+/// prints a journey outside its own period is a log an accountant will query,
+/// so the app says so instead of printing it silently.
+bool journeyOutsidePeriod(Trip trip, PeriodReading reading) {
+  final day = DateTime(trip.startAt.year, trip.startAt.month, trip.startAt.day);
+  final first = DateTime(reading.start.year, reading.start.month, reading.start.day);
+  final last = DateTime(reading.end.year, reading.end.month, reading.end.day);
+  if (day.isBefore(first) || day.isAfter(last)) return true;
+  final low = reading.startOdometer;
+  final high = reading.endOdometer;
+  final start = trip.startOdometer;
+  final end = trip.endOdometer;
+  if (start != null && (start < low || start > high)) return true;
+  if (end != null && (end < low || end > high)) return true;
+  return false;
+}
+
 class PeriodUse {
   const PeriodUse({
     required this.journeys,
@@ -50,6 +68,7 @@ class PeriodUse {
     required this.tripKm,
     required this.meterKm,
     required this.incompleteJourneys,
+    this.outsidePeriodJourneys = 0,
   });
 
   final int journeys;
@@ -57,6 +76,10 @@ class PeriodUse {
   final double tripKm;
   final double? meterKm;
   final int incompleteJourneys;
+
+  /// Journeys that do not sit inside the recorded period, by date or by their
+  /// own odometer readings.
+  final int outsidePeriodJourneys;
 
   /// True when the period's total comes from the meter rather than the trips.
   bool get fromMeter => meterKm != null && meterKm! > 0;
@@ -83,8 +106,11 @@ PeriodUse periodUse({
     journeys: work.length,
     workKm: work.fold<double>(0, (sum, t) => sum + t.effectiveKm),
     tripKm: inCountry.fold<double>(0, (sum, t) => sum + t.effectiveKm),
-    meterKm: reading?.distance,
+    meterKm: reading?.distanceKm,
     incompleteJourneys: work.where((t) => !AtoLogbook.isComplete(t)).length,
+    outsidePeriodJourneys: reading == null
+        ? 0
+        : inCountry.where((t) => journeyOutsidePeriod(t, reading)).length,
   );
 }
 

@@ -76,7 +76,7 @@ class AppController extends ChangeNotifier {
     await store.save();
   }
 
-  Future<Trip> startTrip({double? odometer, String? client}) async {
+  Future<Trip> startTrip({double? odometer, String? client, String unit = unitKm}) async {
     final v = currentVehicle;
     if (v == null) throw StateError('no vehicle');
     final trip = Trip(
@@ -87,6 +87,7 @@ class AppController extends ChangeNotifier {
       countryCode: v.countryCode,
       startAt: DateTime.now(),
       startOdometer: odometer,
+      unit: unit,
       client: client ?? '',
       running: true,
     );
@@ -174,6 +175,8 @@ class AppController extends ChangeNotifier {
       final e = t.endAt;
       if (e != null && (end == null || e.isAfter(end))) end = e;
     }
+    final mergedDistance =
+        first.unit == unitMiles ? km / kmPerMile : km;
     final merged = Trip(
       id: first.id,
       vehicleId: first.vehicleId,
@@ -184,7 +187,8 @@ class AppController extends ChangeNotifier {
       endAt: end,
       startOdometer: first.startOdometer,
       endOdometer: null,
-      distanceKm: km,
+      distance: mergedDistance,
+      unit: first.unit,
       client: first.client,
       note: first.note,
       photoPath: first.photoPath,
@@ -247,6 +251,24 @@ class AppController extends ChangeNotifier {
 
   double distanceKmOf(Iterable<Trip> selected) =>
       selected.fold(0.0, (sum, t) => sum + t.effectiveKm);
+
+  /// The distance to print for a set of trips, in the unit they share.
+  ///
+  /// Each trip keeps the number that was typed, so a range of trips recorded
+  /// in the same unit adds those numbers up as they stand. A range that mixes
+  /// units falls back to kilometres rather than adding miles to kilometres.
+  ({double value, bool miles}) rangeDistance(Iterable<Trip> selected) {
+    if (selected.isEmpty) return (value: 0.0, miles: false);
+    final units = selected.map((t) => t.unit).toSet();
+    if (units.length == 1) {
+      final miles = units.first == unitMiles;
+      return (
+        value: selected.fold(0.0, (sum, t) => sum + t.effectiveDistance),
+        miles: miles,
+      );
+    }
+    return (value: selected.fold(0.0, (sum, t) => sum + t.effectiveKm), miles: false);
+  }
 
   /// The unit a distance is shown in: the country's own, unless the user has
   /// overridden it.

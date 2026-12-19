@@ -35,13 +35,14 @@ List<Trip> _sampleTrips() {
         countryCode: 'US',
         startAt: DateTime(2026, 12, 14 + dayOffset, hour, 15),
         endAt: DateTime(2026, 12, 14 + dayOffset, hour, 52),
-        distanceKm: km,
+        // A US driver types miles into a field marked mi, so the sample does
+        // the same: the numbers are miles and the odometer pair is in miles.
+        distance: km / kmPerMile,
+        unit: unitMiles,
         client: client,
         photoPath: photo ? '/tmp/odo.jpg' : null,
-        // Readings as a driver would enter them, so the page can print the
-        // odometer the period opens and closes on.
-        startOdometer: 41230 + id * 30,
-        endOdometer: 41230 + id * 30 + (km / 1.609344),
+        startOdometer: 25600 + id * 18,
+        endOdometer: 25600 + id * 18 + (km / kmPerMile),
       );
 
   return [
@@ -106,7 +107,8 @@ void main() {
             countryCode: 'CA',
             startAt: t.startAt,
             endAt: t.endAt,
-            distanceKm: t.distanceKm,
+            distance: t.distance,
+            unit: t.unit,
             client: t.client,
             startOdometer: t.startOdometer,
             endOdometer: t.endOdometer,
@@ -209,22 +211,23 @@ void main() {
     final store = await AppStore.open(
       await Directory.systemTemp.createTemp('mileage_au'),
     );
-    final sample = _sampleTrips();
+    // A logbook period of 88,410 to 92,160 km over July to September, and nine
+    // journeys inside it whose odometer pairs each match their own distance.
+    // The second journey is deliberately the one with a hole in it.
     final trips = <Trip>[
-      for (var i = 0; i < sample.length; i++)
+      for (var i = 0; i < 9; i++)
         Trip(
-          id: sample[i].id,
+          id: 'a$i',
           vehicleId: 'v1',
-          purpose: sample[i].purpose,
-          categoryId: sample[i].categoryId,
+          purpose: i == 4 ? Purpose.personal : Purpose.business,
+          categoryId: i == 4 ? 'personal' : 'delivery',
           countryCode: 'AU',
-          startAt: sample[i].startAt,
-          endAt: sample[i].endAt,
-          distanceKm: sample[i].distanceKm,
-          client: sample[i].client,
-          startOdometer: sample[i].startOdometer,
-          endOdometer: sample[i].endOdometer,
-          // The second journey is the one with a hole in it.
+          startAt: DateTime(2026, 8, 3 + i, 8 + i),
+          endAt: DateTime(2026, 8, 3 + i, 9 + i),
+          startOdometer: 88600.0 + i * 40,
+          endOdometer: 88600.0 + i * 40 + 30 + i,
+          unit: unitKm,
+          client: 'Northwind',
           toAddress: i == 1 ? '' : 'Northwind depot',
           note: i == 1 ? '' : 'Delivered the order',
         ),
@@ -242,14 +245,14 @@ void main() {
           vehicleId: 'v1',
           start: DateTime(2026, 7, 1),
           startOdometer: 88410,
-          end: DateTime(2026, 12, 31),
+          end: DateTime(2026, 9, 30),
           endOdometer: 92160,
         ),
       ],
     ));
     final builder = ReportBuilder(AppController(store));
-    final from = DateTime(2026, 12, 1);
-    final to = DateTime(2026, 12, 18);
+    final from = DateTime(2026, 7, 1);
+    final to = DateTime(2026, 9, 30);
     final selected = builder.select(from: from, to: to);
     final pdf = await builder.pdf(
       trips: selected,
@@ -266,5 +269,79 @@ void main() {
     final savedCsv = File('test/shots/pdf/report_au_logbook.csv');
     await savedCsv.writeAsBytes(await File(csv.path).readAsBytes(), flush: true);
     expect(await savedCsv.length(), greaterThan(200));
+  });
+
+  // The same page with a journey that does not belong to the period, by date
+  // and by its meter reading, so the flag the app prints can be looked at.
+  test('writes the Australian page with a journey outside the period',
+      () async {
+    final store = await AppStore.open(
+      await Directory.systemTemp.createTemp('mileage_au_outside'),
+    );
+    await store.replace(AppData(
+      trips: [
+        for (var i = 0; i < 4; i++)
+          Trip(
+            id: 'b$i',
+            vehicleId: 'v1',
+            purpose: Purpose.business,
+            categoryId: 'delivery',
+            countryCode: 'AU',
+            startAt: DateTime(2026, 8, 3 + i, 8),
+            endAt: DateTime(2026, 8, 3 + i, 9),
+            startOdometer: 88600.0 + i * 40,
+            endOdometer: 88600.0 + i * 40 + 30,
+            unit: unitKm,
+            client: 'Northwind',
+            toAddress: 'Northwind depot',
+            note: 'Delivered the order',
+          ),
+        // Logged from a different vehicle's meter, and dated after the period.
+        Trip(
+          id: 'x1',
+          vehicleId: 'v1',
+          purpose: Purpose.business,
+          categoryId: 'delivery',
+          countryCode: 'AU',
+          startAt: DateTime(2026, 11, 2, 8),
+          endAt: DateTime(2026, 11, 2, 9),
+          startOdometer: 41260.0,
+          endOdometer: 41290.0,
+          unit: unitKm,
+          client: 'Northwind',
+          toAddress: 'Northwind depot',
+          note: 'Delivered the order',
+        ),
+      ],
+      vehicles: const [
+        Vehicle(id: 'v1', name: 'Hilux', countryCode: 'AU'),
+      ],
+      categories: Category.defaults,
+      settings: const AppSettings(language: 'en', defaultVehicleId: 'v1'),
+      periodReadings: [
+        PeriodReading(
+          id: 'p1',
+          vehicleId: 'v1',
+          start: DateTime(2026, 7, 1),
+          startOdometer: 88410,
+          end: DateTime(2026, 9, 30),
+          endOdometer: 92160,
+        ),
+      ],
+    ));
+    final builder = ReportBuilder(AppController(store));
+    final from = DateTime(2026, 7, 1);
+    final to = DateTime(2026, 11, 30);
+    final selected = builder.select(from: from, to: to);
+    final pdf = await builder.pdf(
+      trips: selected,
+      from: from,
+      to: to,
+      arabic: false,
+      s: Strings('en'),
+    );
+    final saved = File('test/shots/pdf/report_au_outside.pdf');
+    await saved.writeAsBytes(await File(pdf.path).readAsBytes(), flush: true);
+    expect(await saved.length(), greaterThan(4000));
   });
 }

@@ -31,10 +31,9 @@ class ReportBuilder {
       ..sort((a, b) => a.startAt.compareTo(b.startAt));
   }
 
-  /// The unit a spreadsheet gets: Latin, so the column stays sortable and
-  /// summable in any locale.
-  String _unit(String countryCode) =>
-      controller.showMiles(countryCode) ? 'mi' : 'km';
+  /// The unit a trip was recorded in, which is the unit its numbers are in.
+  /// Latin, so the column stays sortable in any locale.
+  String _tripUnit(Trip t) => t.unit;
 
   /// The unit the page shows: the word the app's own screens use, which in
   /// Arabic is a word and not an abbreviation.
@@ -110,7 +109,24 @@ class ReportBuilder {
   String _unitWord(String countryCode, Strings s, double value) =>
       s.unitFor(value, miles: controller.showMiles(countryCode));
 
-  String _distance(Trip t) => controller.distanceText(t.effectiveKm, t.countryCode);
+  /// Whether this journey falls outside the period recorded for its vehicle
+  /// in the range being reported.
+  bool _outside(Trip t) {
+    final r = controller.periodReadingFor(t.vehicleId, _reportFrom, _reportTo);
+    return r != null && journeyOutsidePeriod(t, r);
+  }
+
+  /// The range being reported, kept so a helper can find a vehicle's period
+  /// reading without threading it through every call.
+  DateTime _reportFrom = DateTime(2000);
+  DateTime _reportTo = DateTime(2100);
+
+  /// The unit word for a stored unit, so a page prints the unit the number was
+  /// recorded in even if the reader has since switched their display unit.
+  String _unitWordFor(String unit, Strings s, double value) =>
+      s.unitFor(value, miles: unit == unitMiles);
+
+  String _distance(Trip t) => t.effectiveDistance.toStringAsFixed(1);
 
   /// RFC 4180 quoting, so a client name with a comma does not shift a column.
   String _csvCell(String value) {
@@ -185,7 +201,7 @@ class ReportBuilder {
         t.toAddress,
         t.note,
         _distance(t),
-        _unit(t.countryCode),
+        _tripUnit(t),
         t.effectiveKm.toStringAsFixed(1),
         _cellReading(t.startOdometer),
         _cellReading(t.endOdometer),
@@ -225,6 +241,7 @@ class ReportBuilder {
         'Business use %',
         use.totalKm <= 0 ? '' : use.businessUsePct.toStringAsFixed(1),
       ]);
+      rows.add(['Journeys outside the period', '${use.outsidePeriodJourneys}']);
       if (v.countryCode == 'AU') {
         rows.add(['Logbook journeys', '${use.journeys}']);
         rows.add([
@@ -322,6 +339,8 @@ class ReportBuilder {
     }
 
     final range = _isoRange(from, to);
+    _reportFrom = from;
+    _reportTo = to;
 
     // The odometer at the fiscal period's own boundaries, when the person
     // recorded it. This is a different fact from the first and last reading
@@ -432,8 +451,8 @@ class ReportBuilder {
                       // isolate here would keep the space in place, but the
                       // PDF font has no glyph for the isolate marks and they
                       // print as boxes, which is worse than a tight gap.
-                      '${Money.number(controller.distanceIn(t.effectiveKm, t.countryCode), f.code)} \u00A0'
-                      '${_unitWord(t.countryCode, f, controller.distanceIn(t.effectiveKm, t.countryCode))}',
+                      '${Money.number(t.effectiveDistance, f.code)} \u00A0'
+                      '${_unitWordFor(t.unit, f, t.effectiveDistance)}',
                       regular,
                       align: pw.Alignment.centerRight,
                     ),
@@ -569,10 +588,12 @@ class ReportBuilder {
                   [
                     ('${DateFormat('yyyy-MM-dd HH:mm').format(t.startAt)}  ', true),
                     ('${_cellReading(t.startOdometer)} - ${_cellReading(t.endOdometer)}  ', true),
-                    ('${Money.number(controller.distanceIn(t.effectiveKm, t.countryCode), f.code)} '
-                        '${_unitWord(t.countryCode, f, controller.distanceIn(t.effectiveKm, t.countryCode))}  ', true),
+                    ('${Money.number(t.effectiveDistance, f.code)} '
+                        '${_unitWordFor(t.unit, f, t.effectiveDistance)}  ', true),
                     ('${t.toAddress.isEmpty ? f.t('notRecorded') : t.toAddress}  ', false),
                     (t.note.isEmpty ? f.t('notRecorded') : t.note, false),
+                    if (_outside(t))
+                      ('  ·  ${f.t('outsidePeriod')}', false),
                   ],
                   size: 8,
                   color: PdfColors.grey800,
@@ -731,14 +752,34 @@ class ReportBuilder {
         ],
         PdfColors.grey800,
       ));
+      // The percentage with its own denominator beside it: the work-related
+      // distance and the period distance, in the same unit, so the two numbers
+      // cannot be read against the wrong total.
       out.add((
         [
-          ('${f.t('businessUse')} ', false),
+          ('${f.t('businessUsePeriod')} ', false),
           (label, false),
-          ('${use.businessUsePct.toStringAsFixed(1)} %', true),
+          (
+            '${use.businessUsePct.toStringAsFixed(1)} %  '
+            '(${_reading(use.workKm)} ${_unitWordFor(unitKm, f, use.workKm)} / '
+            '${_reading(use.totalKm)} ${_unitWordFor(unitKm, f, use.totalKm)})',
+            true
+          ),
         ],
         PdfColors.grey800,
       ));
+      if (use.outsidePeriodJourneys > 0) {
+        out.add((
+          [
+            (
+              f.t('journeysOutsidePeriod',
+                  {'count': '${use.outsidePeriodJourneys}'}),
+              false
+            ),
+          ],
+          PdfColors.grey700,
+        ));
+      }
       if (country == 'AU' && use.incompleteJourneys > 0) {
         out.add((
           [

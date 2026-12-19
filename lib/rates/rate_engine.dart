@@ -1,7 +1,10 @@
 import '../data/models.dart';
 import 'rate_data.dart';
 
-const double kmPerMile = 1.609344;
+// One mile in kilometres lives beside the models, because a trip converts its
+// own typed distance with it; it is re-exported here for the callers that
+// already import this file for the engine.
+export '../data/models.dart' show kmPerMile;
 
 /// One slice of a claim: how far at what rate.
 class QuotePart {
