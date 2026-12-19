@@ -12,7 +12,12 @@ class AdConfig {
 
   static const String testPublisher = 'ca-app-pub-3940256099942544';
 
-  static const bool proofMode = bool.fromEnvironment('ADMOB_PROOF');
+  /// Proof builds may serve Google's public test ads so a device can prove the
+  /// ad path end to end. The flag is a compile-time constant ANDed with
+  /// kReleaseMode, also a compile-time constant, so a release build cannot
+  /// take this path at all: it is not merely unused, it is compiled out.
+  static const bool proofMode =
+      bool.fromEnvironment('ADMOB_PROOF') && !kReleaseMode;
 
   /// Capture builds run with ads off: a store screenshot may not carry an ad.
   static const bool captureMode = bool.fromEnvironment('CAPTURE_MODE');
