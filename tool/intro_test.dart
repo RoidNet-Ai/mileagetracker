@@ -77,6 +77,9 @@ void main() {
         // the animations that started on those timers run to the end.
         await tester.pump(const Duration(milliseconds: 120));
         await tester.pump(const Duration(milliseconds: 900));
+        // Long enough that the last staggered bar has finished growing: a
+        // frame caught mid-animation would misrepresent the page.
+        await tester.pump(const Duration(milliseconds: 900));
         await expectLater(
           find.byType(MaterialApp),
           matchesGoldenFile('../test/shots/intro_${lang}_$i.png'),

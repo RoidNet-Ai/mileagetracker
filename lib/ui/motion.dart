@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -102,10 +103,13 @@ class _BreathingDotState extends State<BreathingDot>
   }
 
   void _sync() {
+    // One swell, then rest. It used to repeat for as long as the dot was on
+    // screen, which made a live trip pulse forever; a loop is not information,
+    // it is noise, and it never lets the frame settle.
     final shouldRun = widget.active && !Motion.reduced(context);
-    if (shouldRun && !_controller.isAnimating) {
-      _controller.repeat(reverse: true);
-    } else if (!shouldRun && _controller.isAnimating) {
+    if (shouldRun && !_controller.isAnimating && _controller.value == 0) {
+      _controller.forward();
+    } else if (!shouldRun) {
       _controller.stop();
       _controller.value = 0;
     }
@@ -122,7 +126,8 @@ class _BreathingDotState extends State<BreathingDot>
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
-        final t = Curves.easeInOut.transform(_controller.value);
+        // Up and back down in one pass: the swell is a bell, not a breath.
+        final t = math.sin(_controller.value * math.pi).clamp(0.0, 1.0);
         return Container(
           width: widget.size,
           height: widget.size,
@@ -208,14 +213,27 @@ class FadeThroughTransition extends PageTransitionsBuilder {
       curve: Curves.easeOutCubic,
       reverseCurve: Curves.easeInCubic,
     );
+    // A slide alone reads as a panel being pushed in. This arrives: the page
+    // starts a little smaller and a little lower and settles into place, and
+    // the page underneath recedes instead of sitting still.
+    final scale = Tween<double>(begin: 0.97, end: 1).animate(curved);
+    final lift = Tween<Offset>(
+      begin: const Offset(0, 0.035),
+      end: Offset.zero,
+    ).animate(curved);
+    // secondaryAnimation belongs to the page that is being covered, so this
+    // is what makes it recede while the new one arrives.
+    final recede = Tween<double>(begin: 1, end: 0.985).animate(
+      CurvedAnimation(parent: secondaryAnimation, curve: Curves.easeOutCubic),
+    );
     return FadeTransition(
       opacity: curved,
-      child: SlideTransition(
-        position: Tween<Offset>(
-          begin: const Offset(0, 0.02),
-          end: Offset.zero,
-        ).animate(curved),
-        child: child,
+      child: ScaleTransition(
+        scale: recede,
+        child: ScaleTransition(
+          scale: scale,
+          child: SlideTransition(position: lift, child: child),
+        ),
       ),
     );
   }

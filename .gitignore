@@ -14,3 +14,7 @@ ios/Flutter/flutter_export_environment.sh
 *.iml
 .idea/
 .DS_Store
+
+# Local build and golden-failure scratch
+tool/failures/
+android/.kotlin/

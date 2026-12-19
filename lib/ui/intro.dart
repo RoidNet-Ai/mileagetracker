@@ -212,11 +212,15 @@ class _RoadArtState extends State<_RoadArt> with SingleTickerProviderStateMixin 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    // One pass, then the marker rests at the end of the road. It used to
+    // repeat for as long as the page was open, which is decoration: a loop
+    // never settles, so nothing downstream of it can either.
     final run = !Motion.reduced(context) && TickerMode.valuesOf(context).enabled;
-    if (run && !_controller.isAnimating) {
-      _controller.repeat();
+    if (run && !_controller.isAnimating && _controller.value == 0) {
+      _controller.forward();
     } else if (!run && _controller.isAnimating) {
       _controller.stop();
+      _controller.value = 0;
     }
   }
 

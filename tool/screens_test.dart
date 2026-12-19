@@ -188,6 +188,9 @@ void main() {
     await tester.pumpWidget(MileageApp(controller: controller));
     await shot(tester, '07_home_ar');
 
+    await tester.tap(find.text('الرحلات').last);
+    await shot(tester, '15_trips_ar');
+
     await tester.tap(find.text('الأسعار').last);
     await shot(tester, '08_rates_ar');
 
