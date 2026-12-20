@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../core/l10n/digits.dart';
 import '../core/l10n/strings.dart';
 import '../core/theme/app_theme.dart';
 import '../core/util/money.dart';
@@ -56,7 +57,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _start(AppController c) async {
-    final odo = double.tryParse(_odometer.text.replaceAll(',', '.'));
+    final odo = parseDecimal(_odometer.text);
     final v = c.currentVehicle;
     // The reading is stored as typed, with the unit the field was labelled
     // with, so a mile is never silently recorded as a kilometre.
@@ -533,8 +534,8 @@ class _SaveTripSheetState extends State<SaveTripSheet> {
       _busy = true;
       _error = null;
     });
-    final endOdo = double.tryParse(_odometer.text.replaceAll(',', '.'));
-    final typed = double.tryParse(_distance.text.replaceAll(',', '.'));
+    final endOdo = parseDecimal(_odometer.text);
+    final typed = parseDecimal(_distance.text);
     final trip = widget.trip.copyWith(
       endAt: DateTime.now(),
       endOdometer: endOdo,

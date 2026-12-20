@@ -56,7 +56,10 @@ class AppController extends ChangeNotifier {
       vehicles: [...vehicles, v],
       categories: categories,
       periodReadings: data.periodReadings,
-      settings: settings.copyWith(defaultVehicleId: settings.defaultVehicleId ?? v.id),
+      // A vehicle that was just added is the one the next trip starts on:
+      // adding it and then logging into the old one is the same silence as a
+      // button that does nothing.
+      settings: settings.copyWith(defaultVehicleId: v.id),
     ));
     notifyListeners();
   }

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/l10n/bidi.dart';
+import '../core/l10n/digits.dart';
 import '../core/l10n/strings.dart';
 import '../core/theme/app_theme.dart';
 import '../core/util/money.dart';
@@ -9,6 +10,7 @@ import '../data/providers.dart';
 import '../rates/rate_data.dart';
 import '../report/logbook.dart';
 import 'motion.dart';
+import 'vehicle_dialog.dart';
 import 'widgets.dart';
 
 /// One line of the log: when, how far, for whom, and what it is worth.
@@ -316,8 +318,7 @@ class _TripEditorSheetState extends State<TripEditorSheet> {
   static String _odoText(double? v) =>
       v == null ? '' : (v == v.roundToDouble() ? v.toStringAsFixed(0) : '$v');
 
-  static double? _odoValue(String text) =>
-      double.tryParse(text.replaceAll(' ', '').replaceAll(',', '.'));
+  static double? _odoValue(String text) => parseDecimal(text);
 
   /// The line that tells the person the distance is coming from the readings
   /// they entered, when the number in the distance field disagrees with the
@@ -326,7 +327,7 @@ class _TripEditorSheetState extends State<TripEditorSheet> {
     final start = _odoValue(_odoStart.text);
     final end = _odoValue(_odoEnd.text);
     if (start == null || end == null || end <= start) return null;
-    final typed = double.tryParse(_km.text.replaceAll(',', '.'));
+    final typed = parseDecimal(_km.text);
     if (typed == null || (typed - (end - start)).abs() <= 0.05) return null;
     return s.t('distanceFromOdometer', {
       'value': (end - start).toStringAsFixed(1),
@@ -512,7 +513,7 @@ class _TripEditorSheetState extends State<TripEditorSheet> {
                 Expanded(
                   child: FilledButton(
                     onPressed: () async {
-                      final typed = double.tryParse(_km.text.replaceAll(',', '.')) ??
+                      final typed = parseDecimal(_km.text) ??
                           widget.trip.effectiveDistance;
                       final destination = _destination.text.trim();
                       final reason = _note.text.trim();
@@ -567,33 +568,55 @@ Future<void> openVehiclePicker(BuildContext context) async {
     backgroundColor: Colors.transparent,
     builder: (sheetContext) {
       final p = AppPalette.of(sheetContext);
-      return Container(
-        decoration: BoxDecoration(
-          color: p.paper,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-        ),
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(s.t('vehicle'), style: Theme.of(sheetContext).textTheme.titleLarge),
-            const SizedBox(height: 10),
-            for (final v in c.vehicles)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.directions_car_outlined),
-                title: Text(v.name),
-                subtitle: Text(s.t(countryByCode(v.countryCode).nameKey)),
-                trailing: c.currentVehicle?.id == v.id
-                    ? Icon(Icons.check, color: p.route)
-                    : null,
-                onTap: () async {
-                  await c.saveSettings(c.settings.copyWith(defaultVehicleId: v.id));
-                  if (sheetContext.mounted) Navigator.of(sheetContext).pop();
-                },
+      // A Material, not a decorated box: a ListTile paints its ink on the
+      // nearest Material, and a coloured box above it hides every splash.
+      // Scrollable too, so a driver with several vehicles can always reach
+      // the last row and the button under it instead of finding them below
+      // the bottom of the screen.
+      return Material(
+        color: p.paper,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+        clipBehavior: Clip.antiAlias,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(s.t('vehicle'), style: Theme.of(sheetContext).textTheme.titleLarge),
+              const SizedBox(height: 10),
+              for (final v in c.vehicles)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.directions_car_outlined),
+                  title: Text(v.name),
+                  subtitle: Text(s.t(countryByCode(v.countryCode).nameKey)),
+                  trailing: c.currentVehicle?.id == v.id
+                      ? Icon(Icons.check, color: p.route)
+                      : null,
+                  onTap: () async {
+                    await c.saveSettings(c.settings.copyWith(defaultVehicleId: v.id));
+                    if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+                  },
+                ),
+              // The picker could switch between vehicles but never add one, so
+              // the only way to a second vehicle was Settings, and that button
+              // answered with a sheet that could not sell anything. Adding
+              // belongs here, beside the list it adds to.
+              const SizedBox(height: 4),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.of(sheetContext).pop();
+                    showAddVehicleDialog(context, c, s);
+                  },
+                  icon: const Icon(Icons.add),
+                  label: Text(s.t('newVehicle')),
+                ),
               ),
           ],
+          ),
         ),
       );
     },

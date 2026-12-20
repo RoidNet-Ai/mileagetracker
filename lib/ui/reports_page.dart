@@ -4,6 +4,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../core/ads/banner_ad_bar.dart';
 import '../core/l10n/bidi.dart';
+import '../core/l10n/digits.dart';
 import '../core/l10n/strings.dart';
 import '../core/theme/app_theme.dart';
 import '../core/util/money.dart';
@@ -572,8 +573,7 @@ class _PeriodReadingsCardState extends State<_PeriodReadingsCard> {
   static String _format(double v) =>
       v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
 
-  static double? _parse(String text) =>
-      double.tryParse(text.replaceAll(' ', '').replaceAll(',', '.'));
+  static double? _parse(String text) => parseDecimal(text);
 
   Future<void> _pickDate({required bool isStart}) async {
     final picked = await showDatePicker(

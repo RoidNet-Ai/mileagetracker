@@ -34,3 +34,17 @@ String latinDigits(String text) {
   }
   return buffer.toString();
 }
+
+/// A number a person typed, on whatever keyboard their phone was set to.
+///
+/// An Arabic keyboard offers ٤٥٬٥ and a Turkish or German one offers 45,5;
+/// both are the same reading. Without this, the digits are shown in the field
+/// and the value behind them is null, which is the quietest way to lose a
+/// number: the driver sees what they typed and the log stores nothing.
+double? parseDecimal(String text) {
+  final cleaned = latinDigits(text)
+      .replaceAll('\u00A0', '')
+      .replaceAll(' ', '')
+      .replaceAll(',', '.');
+  return double.tryParse(cleaned);
+}

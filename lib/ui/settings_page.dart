@@ -100,15 +100,10 @@ class SettingsPage extends StatelessWidget {
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
-                  onPressed: () {
-                    // One vehicle is free; a second is what the unlock buys.
-                    if (!Billing.isPro.value &&
-                        c.vehicles.length >= Billing.freeVehicles) {
-                      openPaywall(context);
-                      return;
-                    }
-                    _addVehicle(context, c, s);
-                  },
+                  // The form always opens; whether a second vehicle is free or
+                  // part of the unlock is decided when the form is saved, so
+                  // this button never answers with nothing.
+                  onPressed: () => _addVehicle(context, c, s),
                   icon: const Icon(Icons.add),
                   label: Text(s.t('newVehicle')),
                 ),
@@ -144,10 +139,14 @@ class SettingsPage extends StatelessWidget {
             children: [
               Text(s.t('aboutBody'), style: Theme.of(context).textTheme.bodyMedium),
               const SizedBox(height: 10),
-              Row(
+              // Two pills that wrap instead of a Row that overflows: the
+              // German and Arabic words for these are longer than the English
+              // ones, and a fixed Row pushed 54 pixels off a 360-wide screen.
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
                 children: [
                   Pill(text: s.t('offline'), tone: PillTone.earned),
-                  const SizedBox(width: 8),
                   Pill(text: s.t('noAccount'), tone: PillTone.route),
                 ],
               ),
