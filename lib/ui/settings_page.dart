@@ -1,11 +1,17 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../core/billing.dart';
 import '../core/config/app_config.dart';
 import '../core/l10n/bidi.dart';
 import '../core/l10n/strings.dart';
 import '../core/theme/app_theme.dart';
+import '../data/backup.dart';
 import '../data/providers.dart';
+import '../tracking/auto_tracking.dart';
 import '../rates/rate_data.dart';
 import 'paywall.dart';
 import 'rates_page.dart';
@@ -81,6 +87,8 @@ class SettingsPage extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
+        const _TrackingCard(),
+        const SizedBox(height: 12),
         SectionCard(
           title: s.t('vehicle'),
           child: Column(
@@ -131,6 +139,8 @@ class SettingsPage extends StatelessWidget {
             ),
           ),
         ),
+        const SizedBox(height: 12),
+        const _BackupCard(),
         const SizedBox(height: 12),
         SectionCard(
           title: s.t('sources'),
@@ -302,6 +312,267 @@ class _PlateFact extends StatelessWidget {
           style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
         ),
       ],
+    );
+  }
+}
+
+
+/// The switch that lets the app record a drive by itself.
+///
+/// It is off until the person turns it on, the permission is asked for at that
+/// moment rather than at install, and the battery cost is written on the
+/// switch itself rather than in a help page nobody opens.
+class _TrackingCard extends StatefulWidget {
+  const _TrackingCard();
+
+  @override
+  State<_TrackingCard> createState() => _TrackingCardState();
+}
+
+class _TrackingCardState extends State<_TrackingCard> {
+  final _tracker = AutoTracker();
+  bool _busy = false;
+  bool _supported = true;
+  String? _note;
+
+  @override
+  void initState() {
+    super.initState();
+    _probe();
+  }
+
+  Future<void> _probe() async {
+    final supported = await _tracker.isSupported();
+    if (!mounted) return;
+    setState(() => _supported = supported);
+  }
+
+  Future<void> _toggle(AppController c, bool wanted) async {
+    final s = Strings.of(context);
+    setState(() {
+      _busy = true;
+      _note = null;
+    });
+    if (!wanted) {
+      await _tracker.disable();
+      await c.saveSettings(c.settings.copyWith(autoTrackEnabled: false));
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _note = s.t('trackingOff');
+        });
+      }
+      return;
+    }
+    final granted = await _tracker.enable();
+    if (!mounted) return;
+    if (granted) {
+      await c.saveSettings(c.settings.copyWith(autoTrackEnabled: true));
+    }
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      // A refused permission leaves the switch off and says why. Leaving it on
+      // would promise a record that will never exist.
+      _note = granted ? s.t('trackingOn') : s.t('trackingNeedsPermission');
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppScope.of(context);
+    final s = Strings.of(context);
+    final on = c.settings.autoTrackEnabled;
+    return SectionCard(
+      title: s.t('trackingTitle'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: on,
+            onChanged: !_supported || _busy ? null : (v) => _toggle(c, v),
+            title: Text(s.t('trackingSwitch')),
+            subtitle: Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(s.t('trackingCost')),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            !_supported
+                ? s.t('trackingUnsupported')
+                : (_note ?? (on ? s.t('trackingOn') : s.t('trackingOff'))),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A file the person owns: export it wherever they keep files, restore it on
+/// any phone. No account, no server, no sign-in.
+class _BackupCard extends StatefulWidget {
+  const _BackupCard();
+
+  @override
+  State<_BackupCard> createState() => _BackupCardState();
+}
+
+class _BackupCardState extends State<_BackupCard> {
+  bool _busy = false;
+  String? _message;
+  bool _failed = false;
+
+  Future<void> _export(AppController c) async {
+    final s = Strings.of(context);
+    setState(() {
+      _busy = true;
+      _message = null;
+      _failed = false;
+    });
+    try {
+      final file = await Backup.writeFile(c.store);
+      await SharePlus.instance.share(
+        ShareParams(files: [XFile(file.path)], subject: s.t('backupTitle')),
+      );
+      if (mounted) setState(() => _message = s.t('backupExported'));
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _failed = true;
+          _message = s.t('backupExportFailed');
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _restore(AppController c) async {
+    final s = Strings.of(context);
+    setState(() {
+      _busy = true;
+      _message = null;
+      _failed = false;
+    });
+    try {
+      final picked = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['json'],
+      );
+      if (picked.isEmpty) return;
+      final path = picked.first.path;
+      if (path == null) {
+        setState(() {
+          _failed = true;
+          _message = s.t('backupUnreadable');
+        });
+        return;
+      }
+      final text = await File(path).readAsString();
+      final backup = Backup.decode(text);
+      if (!mounted) return;
+      final go = await _confirm(c, s, backup);
+      if (!go) return;
+      final report = await Backup.restore(c, text);
+      if (!mounted) return;
+      setState(() {
+        _message = [
+          s.t('backupDone', {
+            'trips': '${report.trips}',
+            'vehicles': '${report.vehicles}',
+            'photos': '${report.photos}',
+          }),
+          if (report.missingPhotos.isNotEmpty)
+            s.t('backupMissingPhotos', {'n': '${report.missingPhotos.length}'}),
+        ].join(' ');
+      });
+    } on BackupRefusal catch (refusal) {
+      if (mounted) {
+        setState(() {
+          _failed = true;
+          _message = '${s.t('backupRefused')} ${s.t(refusal.key)}'
+              '${refusal.detail == null ? '' : ': ${refusal.detail}'}';
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _failed = true;
+          _message = s.t('backupUnreadable');
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<bool> _confirm(AppController c, Strings s, Backup backup) async {
+    final answer = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(s.t('backupConfirmTitle')),
+        content: Text(s.t('backupConfirmBody', {
+          'now': '${c.trips.length}',
+          'backup': '${backup.data.trips.length}',
+        })),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(s.t('cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(s.t('backupConfirmAction')),
+          ),
+        ],
+      ),
+    );
+    return answer ?? false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppScope.of(context);
+    final s = Strings.of(context);
+    final p = AppPalette.of(context);
+    return SectionCard(
+      title: s.t('backupTitle'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(s.t('backupIntro'), style: Theme.of(context).textTheme.bodyMedium),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: _busy ? null : () => _export(c),
+              icon: const Icon(Icons.ios_share),
+              label: Text(s.t('backupExport')),
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: _busy ? null : () => _restore(c),
+              icon: const Icon(Icons.file_open_outlined),
+              label: Text(s.t('backupRestore')),
+            ),
+          ),
+          if (_busy || _message != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              _busy ? s.t('backupWorking') : _message!,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: _failed ? p.ink : null,
+                  ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

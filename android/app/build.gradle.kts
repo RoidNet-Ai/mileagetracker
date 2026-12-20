@@ -81,5 +81,9 @@ flutter {
 }
 
 dependencies {
+    // Activity recognition and fused location, both on the device: the
+    // detection is the phone's own service, so it costs nothing between
+    // drives, and no part of it talks to a server of ours.
+    implementation("com.google.android.gms:play-services-location:21.3.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }

@@ -151,8 +151,14 @@ which year is the base year.
 - The log is one JSON document, written atomically with the previous version
   kept as `.bak`. A trip log is a record someone may need a year later, so a
   half-written file is not acceptable. No database plugin, no account.
-- No location permission is requested in this version. Every trip is logged by
-  hand; automatic background tracking comes after this foundation is right.
+- Automatic tracking is off until the person turns it on, and the location
+  permission is asked for at that moment rather than at install. Detection is
+  the phone's own activity recognition; only a drive that has started is
+  recorded, by a foreground service with a visible notification. See
+  `docs/auto-tracking-and-backup.md`.
+- The log can be exported to a file the person owns and restored from it. The
+  restore either puts everything back or refuses with a reason; nothing is
+  silently repaired on the way in.
 - No analytics, no crash reporting, no network calls except opening a source
   link in the browser.
 - State is a `ChangeNotifier` handed down the tree rather than a state-management

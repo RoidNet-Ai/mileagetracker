@@ -105,6 +105,28 @@ class AppController extends ChangeNotifier {
     return trip;
   }
 
+  /// A trip the app recorded by itself, from a drive it detected. It lands in
+  /// the same log as a tapped one, on the vehicle that is current, and the
+  /// screen marks it so its purpose gets a second look before it is claimed.
+  Future<void> addRecordedTrip(Trip trip) async {
+    await store.replace(AppData(
+      trips: [...trips, trip],
+      vehicles: vehicles,
+      categories: categories,
+      periodReadings: data.periodReadings,
+      settings: settings,
+    ));
+    notifyListeners();
+  }
+
+  /// Replaces the whole log, which is what a restore does. The store writes it
+  /// the same way it writes any other change: a new file beside the old one,
+  /// renamed over it, with the previous version kept.
+  Future<void> restoreLog(AppData next) async {
+    await store.replace(next);
+    notifyListeners();
+  }
+
   Future<void> updateTrip(Trip trip) async {
     final next = trips.map((t) => t.id == trip.id ? trip : t).toList();
     await store.replace(AppData(

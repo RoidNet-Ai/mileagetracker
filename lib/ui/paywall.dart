@@ -93,7 +93,6 @@ class _PaywallSheetState extends State<PaywallSheet> {
               for (final key in const [
                 'unlockNoAds',
                 'unlockVehicles',
-                'unlockTracking',
               ])
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),

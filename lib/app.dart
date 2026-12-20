@@ -8,6 +8,7 @@ import 'core/config/app_config.dart';
 import 'core/l10n/strings.dart';
 import 'core/theme/app_theme.dart';
 import 'data/providers.dart';
+import 'tracking/auto_tracking.dart';
 import 'ui/home_page.dart';
 import 'ui/intro.dart';
 import 'ui/rates_page.dart';
@@ -36,6 +37,18 @@ class _MileageAppState extends State<MileageApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // A drive recorded while the app was closed is waiting in the phone's own
+    // list. It is taken the moment the app opens, before the first frame
+    // settles, so the log is never behind the phone.
+    unawaited(_absorbDrives());
+  }
+
+  /// Moves any drive the phone recorded into the log. Cheap and silent: it
+  /// does nothing at all when automatic tracking is off, which is the default.
+  Future<void> _absorbDrives() async {
+    final controller = widget.controller;
+    if (!controller.settings.autoTrackEnabled) return;
+    await const DriveIntake().absorb(controller, AutoTracker());
   }
 
   @override
@@ -50,6 +63,7 @@ class _MileageAppState extends State<MileageApp>
     // switched off, not merely unseen.
     final resumed = state == AppLifecycleState.resumed;
     if (resumed != _resumed) setState(() => _resumed = resumed);
+    if (resumed) unawaited(_absorbDrives());
   }
 
   @override

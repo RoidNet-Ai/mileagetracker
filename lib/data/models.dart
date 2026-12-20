@@ -205,6 +205,7 @@ class Trip {
     this.fromAddress = '',
     this.toAddress = '',
     this.running = false,
+    this.autoRecorded = false,
   })  : assert(distance == null || distanceKm == null,
             'give the distance once, in the unit it was typed in'),
         // A pair of odometer readings is evidence; a typed distance beside it
@@ -245,6 +246,14 @@ class Trip {
   final String fromAddress;
   final String toAddress;
   final bool running;
+
+  /// True when the app started and ended this trip itself, from a drive it
+  /// detected, rather than the driver tapping start and stop.
+  ///
+  /// The flag is kept in the record, not inferred: a trip logged by hand and a
+  /// trip recorded by the tracker look the same once saved, and a tax log has
+  /// to be able to say which of its distances were measured by the phone.
+  final bool autoRecorded;
 
   Duration get duration =>
       (endAt ?? DateTime.now()).difference(startAt);
@@ -287,6 +296,7 @@ class Trip {
     String? fromAddress,
     String? toAddress,
     bool? running,
+    bool? autoRecorded,
     bool clearEnd = false,
     bool clearOdometers = false,
   }) =>
@@ -309,6 +319,7 @@ class Trip {
         fromAddress: fromAddress ?? this.fromAddress,
         toAddress: toAddress ?? this.toAddress,
         running: running ?? this.running,
+        autoRecorded: autoRecorded ?? this.autoRecorded,
       );
 
   Map<String, dynamic> toJson() => {
@@ -329,6 +340,7 @@ class Trip {
         'fromAddress': fromAddress,
         'toAddress': toAddress,
         'running': running,
+        'autoRecorded': autoRecorded,
       };
 
   factory Trip.fromJson(Map<String, dynamic> j) => Trip(
@@ -357,5 +369,6 @@ class Trip {
         fromAddress: (j['fromAddress'] as String?) ?? '',
         toAddress: (j['toAddress'] as String?) ?? '',
         running: (j['running'] as bool?) ?? false,
+        autoRecorded: (j['autoRecorded'] as bool?) ?? false,
       );
 }

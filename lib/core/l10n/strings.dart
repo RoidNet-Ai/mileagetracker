@@ -169,7 +169,6 @@ class Strings {
       'unlockBody': 'Free keeps everything the record needs: unlimited trips, every country rate, CSV and PDF reports, offline, no account.',
       'unlockNoAds': 'No ads, anywhere in the app',
       'unlockVehicles': 'More than one vehicle',
-      'unlockTracking': 'Automatic tracking, when it lands',
       'unlockBuy': 'Unlock once',
       'unlockRestore': 'Restore a purchase',
       'unlockUnavailable': 'The unlock is not in this build yet.',
@@ -222,6 +221,48 @@ class Strings {
       'authority': 'Tax authority',
       'inForce': 'In force',
       'settingsKicker': 'Vehicle, country, unit, plan',
+      'trackingTitle': 'Automatic tracking',
+      'trackingSwitch': 'Record drives by itself',
+      'trackingCost':
+          'Uses battery only while it records a drive: the phone notices you are driving, the app records that one trip, then it goes quiet again. Nothing is recorded before you turn this on.',
+      'trackingOn': 'On. A drive you take is logged without a tap.',
+      'trackingOff': 'Off. Nothing is recorded until you turn this on.',
+      'trackingNeedsPermission':
+          'The phone did not allow it. Turn the switch on again, answer the permission, and choose "Allow all the time" for location.',
+      'trackingUnsupported':
+          'This phone cannot detect a drive by itself. Log trips with the button on the Drive tab.',
+      'trackingRecorded': 'Recorded automatically',
+      'trackingRecordedHint': 'Add the purpose so the claim is right',
+      'backupTitle': 'Backup',
+      'backupIntro':
+          'A file you keep. No account and no server: export it to your own storage and restore it on any phone.',
+      'backupExport': 'Export a backup file',
+      'backupRestore': 'Restore from a file',
+      'backupExported': 'The backup file is ready to save or send.',
+      'backupExportFailed': 'The backup file could not be written.',
+      'backupUnreadable': 'That file could not be read.',
+      'backupWorking': 'Reading the file...',
+      'backupDone': 'Restored {trips} trips, {vehicles} vehicles and {photos} photos.',
+      'backupMissingPhotos':
+          '{n} photo(s) were already missing on the phone this backup came from.',
+      'backupRefused': 'Nothing was restored:',
+      'backupConfirmTitle': 'Replace the log on this phone?',
+      'backupConfirmBody':
+          'This phone has {now} trips, the backup has {backup}. The log as it stands is copied to a file first, so this can be undone.',
+      'backupConfirmAction': 'Restore',
+      'backupNotJson': 'that file is not text a backup can be read from.',
+      'backupWrongFormat': 'that file is not a Mileage Tracker backup.',
+      'backupNewer':
+          'the file was written by a newer version of the app (format {v}). Update the app, then restore it.',
+      'backupDamaged': 'the file is damaged at',
+      'backupUnknownField':
+          'the file has a field this version does not know, so restoring it would drop it:',
+      'backupPhotoMissing':
+          'the file names an odometer photo it does not carry, for trip',
+      'backupMissingVehicle':
+          'a record in the file points at a vehicle the file does not have:',
+      'backupMissingCategory':
+          'a trip in the file points at a category the file does not have:',
       'mileageLog': 'Mileage log',
       'moreRows': '+{n} more',
       'mileageReport': 'Mileage report',
@@ -404,7 +445,6 @@ class Strings {
       'unlockBody': 'المجاني يحفظ كل ما يحتاجه السجل: رحلات بلا حد، كل أسعار الدول، تقارير CSV وPDF، بدون إنترنت وبدون حساب.',
       'unlockNoAds': 'بلا إعلانات في التطبيق',
       'unlockVehicles': 'أكثر من مركبة واحدة',
-      'unlockTracking': 'التتبع التلقائي عندما يصل',
       'unlockBuy': 'افتح مرة واحدة',
       'unlockRestore': 'استعادة عملية شراء',
       'unlockUnavailable': 'الفتح غير متوفر في هذه النسخة بعد.',
@@ -454,6 +494,45 @@ class Strings {
       'authority': 'الجهة الضريبية',
       'inForce': 'ساري',
       'settingsKicker': 'المركبة والدولة والوحدة والخطة',
+      'trackingTitle': 'التتبع التلقائي',
+      'trackingSwitch': 'تسجيل الرحلات من تلقاء نفسه',
+      'trackingCost':
+          'يستهلك البطارية فقط أثناء تسجيل رحلة: الهاتف يلاحظ أنك تقود، فيسجّل التطبيق تلك الرحلة ثم يعود ساكنًا. لا يُسجَّل شيء قبل أن تشغّله.',
+      'trackingOn': 'مفعّل. أي رحلة تقوم بها تُسجَّل دون ضغط.',
+      'trackingOff': 'متوقف. لا يُسجَّل شيء حتى تشغّله.',
+      'trackingNeedsPermission':
+          'لم يمنح الهاتف الإذن. أعد تشغيل المفتاح وأجب عن طلب الإذن، واختر «السماح دائمًا» للموقع.',
+      'trackingUnsupported':
+          'هذا الهاتف لا يستطيع اكتشاف الرحلة بنفسه. سجّل رحلاتك بزر البدء في صفحة القيادة.',
+      'trackingRecorded': 'سُجّلت تلقائيًا',
+      'trackingRecordedHint': 'أضف الغرض ليكون الاحتساب صحيحًا',
+      'backupTitle': 'النسخ الاحتياطي',
+      'backupIntro':
+          'ملف تملكه أنت. بلا حساب وبلا خادم: صدّره إلى مساحتك الخاصة واستعده على أي هاتف.',
+      'backupExport': 'تصدير ملف نسخة احتياطية',
+      'backupRestore': 'الاستعادة من ملف',
+      'backupExported': 'ملف النسخة جاهز للحفظ أو الإرسال.',
+      'backupExportFailed': 'لم يُكتب ملف النسخة.',
+      'backupUnreadable': 'لم يُقرأ هذا الملف.',
+      'backupWorking': 'جارٍ قراءة الملف...',
+      'backupDone': 'استُعيدت {trips} رحلة و{vehicles} مركبة و{photos} صورة.',
+      'backupMissingPhotos':
+          '{n} صورة كانت مفقودة أصلًا على الهاتف الذي أُخذت منه النسخة.',
+      'backupRefused': 'لم تُستعد أي بيانات:',
+      'backupConfirmTitle': 'استبدال السجل على هذا الهاتف؟',
+      'backupConfirmBody':
+          'على هذا الهاتف {now} رحلة، وفي النسخة {backup}. سيُنسخ السجل الحالي إلى ملف أولًا، فيمكن التراجع.',
+      'backupConfirmAction': 'استعادة',
+      'backupNotJson': 'هذا الملف ليس نصًا تُقرأ منه نسخة.',
+      'backupWrongFormat': 'هذا الملف ليس نسخة احتياطية من Mileage Tracker.',
+      'backupNewer':
+          'الملف مكتوب بإصدار أحدث من التطبيق (الصيغة {v}). حدّث التطبيق ثم استعده.',
+      'backupDamaged': 'الملف تالف عند',
+      'backupUnknownField':
+          'في الملف حقل لا يعرفه هذا الإصدار، واستعادته تعني إسقاطه:',
+      'backupPhotoMissing': 'الملف يذكر صورة عدّاد لا يحملها، للرحلة',
+      'backupMissingVehicle': 'في الملف سجل يشير إلى مركبة غير موجودة فيه:',
+      'backupMissingCategory': 'في الملف رحلة تشير إلى تصنيف غير موجود فيه:',
       'mileageLog': 'سجل المسافات',
       'moreRows': '+{n} رحلة أخرى',
       'mileageReport': 'تقرير المسافات',
@@ -635,7 +714,6 @@ class Strings {
       'unlockBody': 'Ücretsiz sürüm kaydın ihtiyacı olan her şeyi tutar: sınırsız yolculuk, her ülkenin oranı, CSV ve PDF raporları, çevrimdışı, hesapsız.',
       'unlockNoAds': 'Uygulamada hiç reklam yok',
       'unlockVehicles': 'Birden fazla araç',
-      'unlockTracking': 'Otomatik takip geldiğinde',
       'unlockBuy': 'Bir kez aç',
       'unlockRestore': 'Satın alımı geri yükle',
       'unlockUnavailable': 'Bu sürümde açma henüz yok.',
@@ -688,6 +766,49 @@ class Strings {
       'authority': 'Vergi idaresi',
       'inForce': 'Yürürlükte',
       'settingsKicker': 'Araç, ülke, birim, plan',
+      'trackingTitle': 'Otomatik takip',
+      'trackingSwitch': 'Sürüşleri kendi kaydetsin',
+      'trackingCost':
+          'Pili yalnızca bir sürüşü kaydederken kullanır: telefon araç kullandığını fark eder, uygulama o yolculuğu kaydeder ve yeniden sessizleşir. Açmadan hiçbir şey kaydedilmez.',
+      'trackingOn': 'Açık. Yaptığın sürüş dokunmadan kaydedilir.',
+      'trackingOff': 'Kapalı. Açana kadar hiçbir şey kaydedilmez.',
+      'trackingNeedsPermission':
+          'Telefon izin vermedi. Anahtarı yeniden aç ve izin isteğini yanıtla; konum için "Her zaman izin ver" seç.',
+      'trackingUnsupported':
+          'Bu telefon sürüşü kendi algılayamıyor. Yolculukları Sürüş sekmesindeki düğmeyle kaydet.',
+      'trackingRecorded': 'Otomatik kaydedildi',
+      'trackingRecordedHint': 'Hesabın doğru olması için amacı ekle',
+      'backupTitle': 'Yedek',
+      'backupIntro':
+          'Sende kalan bir dosya. Hesap yok, sunucu yok: kendi depona aktar, istediğin telefonda geri yükle.',
+      'backupExport': 'Yedek dosyası oluştur',
+      'backupRestore': 'Dosyadan geri yükle',
+      'backupExported': 'Yedek dosyası kaydetmeye veya göndermeye hazır.',
+      'backupExportFailed': 'Yedek dosyası yazılamadı.',
+      'backupUnreadable': 'Bu dosya okunamadı.',
+      'backupWorking': 'Dosya okunuyor...',
+      'backupDone':
+          '{trips} yolculuk, {vehicles} araç ve {photos} fotoğraf geri yüklendi.',
+      'backupMissingPhotos':
+          '{n} fotoğraf, yedeğin alındığı telefonda zaten yoktu.',
+      'backupRefused': 'Hiçbir şey geri yüklenmedi:',
+      'backupConfirmTitle': 'Bu telefondaki kayıt değiştirilsin mi?',
+      'backupConfirmBody':
+          'Bu telefonda {now} yolculuk var, yedekte {backup}. Mevcut kayıt önce bir dosyaya kopyalanır, böylece geri alınabilir.',
+      'backupConfirmAction': 'Geri yükle',
+      'backupNotJson': 'bu dosya yedek olarak okunabilecek bir metin değil.',
+      'backupWrongFormat': 'bu dosya bir Mileage Tracker yedeği değil.',
+      'backupNewer':
+          'dosya uygulamanın daha yeni bir sürümüyle yazılmış (biçim {v}). Uygulamayı güncelleyip yeniden dene.',
+      'backupDamaged': 'dosya şurada bozuk:',
+      'backupUnknownField':
+          'dosyada bu sürümün bilmediği bir alan var, geri yüklemek onu düşürürdü:',
+      'backupPhotoMissing':
+          'dosya, taşımadığı bir kilometre fotoğrafına atıf yapıyor, yolculuk:',
+      'backupMissingVehicle':
+          'dosyada, dosyada bulunmayan bir araca işaret eden kayıt var:',
+      'backupMissingCategory':
+          'dosyada, dosyada bulunmayan bir kategoriye işaret eden yolculuk var:',
       'mileageLog': 'Kilometre günlüğü',
       'moreRows': '+{n} yolculuk daha',
       'mileageReport': 'Kilometre raporu',
@@ -869,7 +990,6 @@ class Strings {
       'unlockBody': 'Kostenlos bleibt alles, was der Nachweis braucht: unbegrenzte Fahrten, jeder Ländersatz, CSV- und PDF-Berichte, offline, ohne Konto.',
       'unlockNoAds': 'Keine Werbung in der App',
       'unlockVehicles': 'Mehr als ein Fahrzeug',
-      'unlockTracking': 'Automatische Aufzeichnung, sobald sie kommt',
       'unlockBuy': 'Einmal freischalten',
       'unlockRestore': 'Kauf wiederherstellen',
       'unlockUnavailable': 'Die Freischaltung ist in diesem Build noch nicht verfügbar.',
@@ -922,6 +1042,50 @@ class Strings {
       'authority': 'Finanzbehörde',
       'inForce': 'Gültig',
       'settingsKicker': 'Fahrzeug, Land, Einheit, Plan',
+      'trackingTitle': 'Automatische Aufzeichnung',
+      'trackingSwitch': 'Fahrten selbst aufzeichnen',
+      'trackingCost':
+          'Verbraucht Akku nur, während eine Fahrt aufgezeichnet wird: Das Telefon bemerkt, dass du fährst, die App zeichnet diese eine Fahrt auf und wird dann wieder still. Vor dem Einschalten wird nichts aufgezeichnet.',
+      'trackingOn': 'Ein. Eine Fahrt wird ohne Tippen protokolliert.',
+      'trackingOff': 'Aus. Bis du es einschaltest, wird nichts aufgezeichnet.',
+      'trackingNeedsPermission':
+          'Das Telefon hat es nicht erlaubt. Schalte den Regler erneut ein, beantworte die Abfrage und wähle für den Standort "Immer erlauben".',
+      'trackingUnsupported':
+          'Dieses Telefon kann eine Fahrt nicht selbst erkennen. Erfasse Fahrten über die Taste im Fahren-Tab.',
+      'trackingRecorded': 'Automatisch aufgezeichnet',
+      'trackingRecordedHint': 'Zweck ergänzen, damit die Berechnung stimmt',
+      'backupTitle': 'Sicherung',
+      'backupIntro':
+          'Eine Datei, die dir gehört. Kein Konto, kein Server: exportiere sie in deinen eigenen Speicher und stelle sie auf jedem Telefon wieder her.',
+      'backupExport': 'Sicherungsdatei erstellen',
+      'backupRestore': 'Aus einer Datei wiederherstellen',
+      'backupExported': 'Die Sicherungsdatei ist zum Speichern oder Senden bereit.',
+      'backupExportFailed': 'Die Sicherungsdatei konnte nicht geschrieben werden.',
+      'backupUnreadable': 'Diese Datei konnte nicht gelesen werden.',
+      'backupWorking': 'Datei wird gelesen...',
+      'backupDone':
+          '{trips} Fahrten, {vehicles} Fahrzeuge und {photos} Fotos wiederhergestellt.',
+      'backupMissingPhotos':
+          '{n} Foto(s) fehlten bereits auf dem Telefon, von dem die Sicherung stammt.',
+      'backupRefused': 'Nichts wurde wiederhergestellt:',
+      'backupConfirmTitle': 'Das Protokoll auf diesem Telefon ersetzen?',
+      'backupConfirmBody':
+          'Auf diesem Telefon liegen {now} Fahrten, in der Sicherung {backup}. Das aktuelle Protokoll wird vorher in eine Datei kopiert, damit das rückgängig gemacht werden kann.',
+      'backupConfirmAction': 'Wiederherstellen',
+      'backupNotJson':
+          'diese Datei ist kein Text, aus dem eine Sicherung gelesen werden kann.',
+      'backupWrongFormat': 'diese Datei ist keine Mileage-Tracker-Sicherung.',
+      'backupNewer':
+          'die Datei wurde mit einer neueren Version der App geschrieben (Format {v}). Aktualisiere die App und stelle dann wieder her.',
+      'backupDamaged': 'die Datei ist beschädigt bei',
+      'backupUnknownField':
+          'die Datei enthält ein Feld, das diese Version nicht kennt; Wiederherstellen würde es verwerfen:',
+      'backupPhotoMissing':
+          'die Datei nennt ein Tachofoto, das sie nicht enthält, für Fahrt',
+      'backupMissingVehicle':
+          'ein Eintrag in der Datei verweist auf ein Fahrzeug, das die Datei nicht enthält:',
+      'backupMissingCategory':
+          'eine Fahrt in der Datei verweist auf eine Kategorie, die die Datei nicht enthält:',
       'mileageLog': 'Fahrtenbuch',
       'moreRows': '+{n} weitere Fahrten',
       'mileageReport': 'Fahrtenbericht',

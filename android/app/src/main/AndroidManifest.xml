@@ -1,6 +1,18 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- No location permission is requested in this version: every trip is
-         logged by hand, so the app never asks for background location. -->
+    <!-- Automatic tracking is off until the person turns it on in Settings,
+         and these are asked for at that moment, never at install. What they
+         buy: the phone recognises that a drive has started and the app records
+         that one drive. Nothing is read while the person is not driving.
+         The store's data-safety answers say exactly this: location is
+         collected, in the background, only when the switch is on, is never
+         shared, and can be turned off at any time. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application
         android:label="Mileage Tracker"
         android:name="${applicationName}"
@@ -23,6 +35,15 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- The recording service says on the phone that a drive is being
+             recorded, and can be stopped from that notification. -->
+        <service
+            android:name=".DriveRecordingService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+        <receiver
+            android:name=".DriveTransitionReceiver"
+            android:exported="false" />
         <!-- The AdMob application id, injected at build time from CI
              (ADMOB_APP_ID_ANDROID). Empty means ads never initialise. -->
         <meta-data

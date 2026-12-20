@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The notification that runs while a drive is being recorded. It is the
+         price of a record that survives the app being closed, and the way to
+         stop it. -->
+    <string name="drive_channel_name">Drive recording</string>
+    <string name="drive_notification_title">Recording this drive</string>
+    <string name="drive_notification_body">Mileage Tracker is logging this trip. Tap to open, or stop it here.</string>
+    <string name="drive_notification_stop">Stop</string>
+</resources>

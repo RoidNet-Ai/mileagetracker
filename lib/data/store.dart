@@ -11,6 +11,7 @@ class AppSettings {
     this.defaultCountry = 'US',
     this.unitMode = 'auto',
     this.defaultVehicleId,
+    this.autoTrackEnabled = false,
   });
 
   /// 'system', 'en', 'ar', 'tr' or 'de'.
@@ -22,17 +23,28 @@ class AppSettings {
   final String unitMode;
   final String? defaultVehicleId;
 
+  /// Whether the app records drives by itself. Off until the person turns it
+  /// on: the permission is asked for at the moment of the switch, never at
+  /// install, and nothing is recorded before that.
+  ///
+  /// It lives in the log's settings rather than in the phone's own storage so
+  /// that a restored backup brings the choice with it, and so that turning it
+  /// off on one screen turns it off everywhere.
+  final bool autoTrackEnabled;
+
   AppSettings copyWith({
     String? language,
     String? defaultCountry,
     String? unitMode,
     String? defaultVehicleId,
+    bool? autoTrackEnabled,
   }) =>
       AppSettings(
         language: language ?? this.language,
         defaultCountry: defaultCountry ?? this.defaultCountry,
         unitMode: unitMode ?? this.unitMode,
         defaultVehicleId: defaultVehicleId ?? this.defaultVehicleId,
+        autoTrackEnabled: autoTrackEnabled ?? this.autoTrackEnabled,
       );
 
   Map<String, dynamic> toJson() => {
@@ -40,6 +52,7 @@ class AppSettings {
         'defaultCountry': defaultCountry,
         'unitMode': unitMode,
         'defaultVehicleId': defaultVehicleId,
+        'autoTrackEnabled': autoTrackEnabled,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
@@ -47,6 +60,7 @@ class AppSettings {
         defaultCountry: (j['defaultCountry'] as String?) ?? 'US',
         unitMode: (j['unitMode'] as String?) ?? 'auto',
         defaultVehicleId: j['defaultVehicleId'] as String?,
+        autoTrackEnabled: (j['autoTrackEnabled'] as bool?) ?? false,
       );
 }
 
@@ -117,6 +131,19 @@ class AppStore {
 
   File get file => File(p.join(dir.path, 'mileage_log.json'));
   File get backup => File(p.join(dir.path, 'mileage_log.bak.json'));
+
+  /// Where the odometer photos live. Inside the log's own folder, so a photo
+  /// and the trip that names it travel together and a backup can find both.
+  Directory get photosDir => Directory(p.join(dir.path, 'odometer'));
+
+  /// A copy of the log as it stands, under its own name, before something
+  /// replaces it. A restore that turns out to be the wrong file has to be
+  /// undoable on the phone itself, not only on a computer.
+  Future<File> snapshot(String name) async {
+    final target = File(p.join(dir.path, name));
+    await target.writeAsString(jsonEncode(data.toJson()), flush: true);
+    return target;
+  }
 
   static Future<AppStore> open(Directory dir) async {
     await dir.create(recursive: true);
