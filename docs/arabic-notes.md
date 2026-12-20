@@ -61,3 +61,47 @@ no percentage: everything this app can show a reader was compared.
 Gates, run here: Flutter 3.50.3, `flutter analyze` no issues, `flutter test` 79
 of 79. No l10n generation in this repo (the table is hand-written), so there is
 no generated mirror to drift.
+
+## Third read, 21 December 2026 (a third reader, full table, gates run)
+
+The table has grown since the pass above was written: it now holds 256 keys in
+each of en, ar, tr and de, not 223. All 256 were read again, pair by key against
+the English, plus the two Arabic strings outside the table (`appNameAr` and the
+العربية label in the language picker). There is no Arabic in assets, checked
+again here.
+
+Strings changed: 9 Arabic. One defect, in nine places.
+
+"The period" was السنة المالية - fiscal year - on the reports screen, while the
+user picks any start and end date they like on that same screen, and while two
+other strings on it already said الفترة. A driver reading بداية السنة المالية
+believes the app is showing a tax year, and files the wrong range. It is الفترة
+throughout now:
+
+- `fiscalPeriodReadings`, `fiscalPeriodIntro`, `periodStartReading`,
+  `periodEndReading`, `periodDistance`, `periodStartDate`, `periodEndDate`,
+  `periodReadingMissing`.
+
+The evidence that the Arabic was the odd one out and not the English: the Turkish
+and German tables both say "period" (Dönem, Periode) in every one of those keys.
+The السنة المالية that remains in the file is correct - it is the Australian
+income year in `retainAuFrom`, `noteAuCap`, `noteAuIncomeYear` and
+`periodAuRaised`.
+
+The ninth is a name: `odometerEnd` said العداد في النهاية while `odometerStart`
+said قراءة العداد عند البدء - the same pair of fields, one naming the reading and
+one naming the meter. It reads قراءة العداد عند الانتهاء now.
+
+## How much was looked at (third read)
+
+258 pairs: 256 of 256 keys in the table, plus the 2 Arabic strings outside it.
+No sample. Everything this app can show a reader was compared against its
+English source.
+
+Not read: nothing in this app is outside the table. The tax notes for the six
+countries were read again line by line and still say what the English says.
+
+Gates, run here on Flutter 3.50.3: `flutter analyze --no-fatal-infos` reports no
+issues; `flutter test` 98 of 98 pass. No golden moved - the period card is
+covered by the layout tests, not by a stored frame. No l10n generation in this
+repo, so there is no generated mirror to drift.
