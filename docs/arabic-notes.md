@@ -18,14 +18,23 @@ year, the Canadian base year and territories, the ATO cap and income year, the
 German two rates and ceiling, Turkey's rent and VAT caps) all say what the
 English says, with the numbers in the right place.
 
-## Open item, and it is in the English, not the Arabic
+## The two gig categories, settled
 
-`catRideshare` is "Rideshare or delivery" and `catDelivery` is "Delivery": two
-categories where one contains the other's word, so the picker asks a driver to
-choose between a set and its own subset. The Arabic mirrors the English
-faithfully (توصيل أو نقل / توصيل), so it was left alone - changing it in Arabic
-only would put the two languages out of step. Fix the English pair and the
-Arabic should follow in the same commit.
+`catRideshare` was "Rideshare or delivery" and `catDelivery` was "Delivery": the
+picker offered a set and its own subset, so a driver had two choices that both
+said delivery. Checked before touching it: the nine categories in
+`Category.defaults` are labels only. No rate, no deduction, no report logic
+reads them - the only consumers are the picker and one CSV column - so they are
+two real activities the app treats identically, not one thing wearing two names.
+
+The first label was therefore wrong, not the second. It is "Rideshare" now, and
+نقل الركاب in Arabic, with the stored id `rideshare` untouched so no saved trip
+migrates. توصيل is delivery and nothing else.
+
+Seen while checking, not changed: the CSV report writes `t.categoryId` - the raw
+id, "sitevisit", "otherbusiness" - where a reader would expect the label the app
+shows. It is not an Arabic defect and it is not this audit's to fix, but whoever
+owns the export should decide.
 
 ## How the audit was done, and what it did not do
 
