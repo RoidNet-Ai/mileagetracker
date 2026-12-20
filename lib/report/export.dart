@@ -31,6 +31,17 @@ class ReportBuilder {
       ..sort((a, b) => a.startAt.compareTo(b.startAt));
   }
 
+  /// What the category is called in the language the report is written in,
+  /// which is what a person reading the export needs. The id is written in the
+  /// column beside it for anything that reads the file by machine.
+  String _categoryLabel(Trip t) {
+    final cat = controller.categories.where((c) => c.id == t.categoryId).firstOrNull;
+    if (cat == null) return t.categoryId;
+    final custom = cat.customName;
+    if (custom != null && custom.isNotEmpty) return custom;
+    return Strings(controller.settings.language).t(cat.nameKey ?? 'catOtherBusiness');
+  }
+
   /// The unit a trip was recorded in, which is the unit its numbers are in.
   /// Latin, so the column stays sortable in any locale.
   String _tripUnit(Trip t) => t.unit;
@@ -207,7 +218,11 @@ class ReportBuilder {
         'Vehicle',
         'Country',
         'Purpose',
+        // The label first, because this file is read by a person filing a
+        // return; the id stays beside it, because a machine reading the file
+        // still needs the stable key.
         'Category',
+        'Category id',
         'Client',
         'Destination',
         'Reason',
@@ -236,6 +251,7 @@ class ReportBuilder {
         vehicle ?? '',
         t.countryCode,
         t.purpose.name,
+        _categoryLabel(t),
         t.categoryId,
         t.client,
         t.toAddress,
