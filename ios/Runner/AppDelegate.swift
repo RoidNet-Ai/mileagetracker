@@ -21,8 +21,6 @@ import google_mobile_ads
       engineBridge.pluginRegistry,
       factoryId: "listTile",
       nativeAdFactory: AppDelegate.nativeAdFactory)
-      }
-    }
   }
 }
 
