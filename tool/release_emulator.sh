@@ -115,6 +115,19 @@ scroll_down
 shot 10_trips_native; dump 10
 scroll_up
 
+# App-open on return after real absence (cooldown 30s after fullscreen)
+echo "waiting out fullscreen cooldown"
+sleep 35
+adb shell input keyevent KEYCODE_HOME; sleep 35
+adb shell am start -W -n "$PKG/.MainActivity" || true
+wait_log "AdsInit: appOpen showing" 60 "appOpen" || true
+sleep 3
+shot 23_app_open; dump 23
+close_ad || true
+sleep 3
+shot 24_home_final; dump 24
+
+
 # Settings: rewarded entry visible, watch it
 tap_text "Settings" || true; sleep 4
 shot 11_settings_rewarded_entry; dump 11
@@ -151,18 +164,6 @@ shot 21_settings_contact_ar; dump 21
 for i in 1 2 3 4; do scroll_up; done
 tap_text "English" || true; sleep 5
 shot 22_home_english_again; dump 22
-
-# App-open on return after real absence (cooldown 30s after fullscreen)
-echo "waiting out fullscreen cooldown"
-sleep 35
-adb shell input keyevent KEYCODE_HOME; sleep 35
-adb shell am start -W -n "$PKG/.MainActivity" || true
-wait_log "AdsInit: appOpen showing" 60 "appOpen" || true
-sleep 3
-shot 23_app_open; dump 23
-close_ad || true
-sleep 3
-shot 24_home_final; dump 24
 
 PID=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r' || true)
 echo "PID after walk: ${PID:-DEAD}"
