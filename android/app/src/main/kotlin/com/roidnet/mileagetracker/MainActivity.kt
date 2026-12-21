@@ -1,7 +1,7 @@
 package com.roidnet.mileagetracker
 
 import android.Manifest
-import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -18,13 +18,14 @@ import io.flutter.plugin.common.MethodChannel
 /**
  * The bridge between the log and the phone's own drive detection.
  *
- * Nothing here runs until the person turns the switch on in Settings: the
- * permissions are asked for at that moment, not at install, and the phone
- * records nothing before then.
+ * The switch completes only after the permissions are present and Google Play
+ * services confirms that the activity-transition request was registered.
  */
 class MainActivity : FlutterActivity() {
 
     private var pendingResult: MethodChannel.Result? = null
+    private var waitingForBackgroundLocation = false
+    private var hadExistingRegistration = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -34,7 +35,8 @@ class MainActivity : FlutterActivity() {
         ).setMethodCallHandler { call, result ->
             when (call.method) {
                 "isSupported" -> result.success(isSupported())
-                "enable" -> enable(result)
+                "isTrackingEnabled" -> result.success(DriveTracking.isEnabled(this))
+                "enable" -> beginEnable(result)
                 "disable" -> {
                     DriveTracking.disable(this)
                     result.success(null)
@@ -45,80 +47,148 @@ class MainActivity : FlutterActivity() {
                     DriveTracking.clearDrives(this, ids)
                     result.success(null)
                 }
+                "trackingStatus" -> result.success(DriveTracking.trackingStatus(this))
+                "clearTrackingStatus" -> {
+                    DriveTracking.clearTrackingStatus(this)
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }
     }
 
-    /**
-     * Whether this phone can recognise a drive at all. Activity recognition is
-     * part of Google Play services; a phone without it gets an honest "no"
-     * rather than a switch that records nothing.
-     */
+    override fun onResume() {
+        super.onResume()
+        if (!waitingForBackgroundLocation) return
+        waitingForBackgroundLocation = false
+        if (hasBackgroundLocation()) {
+            registerTransitions()
+        } else {
+            completeEnable(false)
+        }
+    }
+
+    /** Whether this phone has Google Play services for activity transitions. */
     private fun isSupported(): Boolean =
         GoogleApiAvailability.getInstance()
             .isGooglePlayServicesAvailable(this) == ConnectionResult.SUCCESS
 
-    /**
-     * Asks for exactly what a background drive needs, then registers the
-     * transition. The result is answered from the permission callback, because
-     * a "yes" before the person has answered would turn the switch on over a
-     * permission that was never granted.
-     */
-    private fun enable(result: MethodChannel.Result) {
-        val needed = mutableListOf<String>()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.ACTIVITY_RECOGNITION) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            needed.add(Manifest.permission.ACTIVITY_RECOGNITION)
-        }
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            needed.add(Manifest.permission.ACCESS_FINE_LOCATION)
-        }
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            needed.add(Manifest.permission.ACCESS_COARSE_LOCATION)
-        }
-        if (needed.isNotEmpty()) {
-            pendingResult = result
-            ActivityCompat.requestPermissions(this, needed.toTypedArray(), REQUEST_DRIVE)
+    private fun beginEnable(result: MethodChannel.Result) {
+        if (pendingResult != null) {
+            result.error("enable_in_progress", "Automatic tracking setup is already in progress", null)
             return
         }
-        result.success(startTracking())
+        pendingResult = result
+        hadExistingRegistration = DriveTracking.isEnabled(this)
+        val missingBase = basePermissions().any { !isGranted(it) }
+        val missingBackground = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+            !hasBackgroundLocation()
+        if (!missingBase && !missingBackground) {
+            continueEnable()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.drive_tracking_permission_title)
+            .setMessage(R.string.drive_tracking_permission_message)
+            .setPositiveButton(R.string.drive_tracking_continue) { _, _ -> requestBasePermissions() }
+            .setNegativeButton(android.R.string.cancel) { _, _ -> completeEnable(false) }
+            .setOnCancelListener { completeEnable(false) }
+            .show()
     }
 
-    private fun startTracking(): Boolean {
-        val started = DriveTracking.enable(this)
-        // Android 11 and later will not hand out "allow all the time" from a
-        // dialog: the person has to choose it in the app's own settings, so the
-        // screen is opened for them rather than the drive silently going
-        // unrecorded when the app is closed.
-        if (started && needsBackgroundLocation()) {
-            runCatching {
-                startActivity(
-                    Intent(
-                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        Uri.fromParts("package", packageName, null),
-                    ),
-                )
-            }
+    /**
+     * Android 10 can grant background location in this request. Android 11+
+     * ignores a simultaneous background request, so that grant is handled
+     * later through Settings after a separate explanation.
+     */
+    private fun requestBasePermissions() {
+        val needed = basePermissions().filterNot(::isGranted).toMutableList()
+        if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q && !hasBackgroundLocation()) {
+            needed.add(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
         }
-        return started
+        if (needed.isEmpty()) {
+            continueEnable()
+            return
+        }
+        ActivityCompat.requestPermissions(this, needed.toTypedArray(), REQUEST_DRIVE)
     }
 
-    private fun needsBackgroundLocation(): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            return ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.ACCESS_BACKGROUND_LOCATION,
-            ) != PackageManager.PERMISSION_GRANTED
+    private fun basePermissions(): List<String> {
+        val needed = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            needed.add(Manifest.permission.ACTIVITY_RECOGNITION)
         }
-        return false
+        needed.add(Manifest.permission.ACCESS_FINE_LOCATION)
+        needed.add(Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            needed.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        return needed
+    }
+
+    private fun isGranted(permission: String): Boolean =
+        ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
+
+    private fun hasBasePermissions(): Boolean = basePermissions().all(::isGranted)
+
+    private fun hasBackgroundLocation(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+            isGranted(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+
+    private fun continueEnable() {
+        if (!hasBasePermissions()) {
+            completeEnable(false)
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !hasBackgroundLocation()) {
+            showBackgroundLocationRationale()
+            return
+        }
+        if (!hasBackgroundLocation()) {
+            completeEnable(false)
+            return
+        }
+        registerTransitions()
+    }
+
+    private fun showBackgroundLocationRationale() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.drive_background_permission_title)
+            .setMessage(R.string.drive_background_permission_message)
+            .setPositiveButton(R.string.drive_open_settings) { _, _ -> openBackgroundLocationSettings() }
+            .setNegativeButton(android.R.string.cancel) { _, _ -> completeEnable(false) }
+            .setOnCancelListener { completeEnable(false) }
+            .show()
+    }
+
+    private fun openBackgroundLocationSettings() {
+        waitingForBackgroundLocation = true
+        try {
+            startActivity(
+                Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", packageName, null),
+                ),
+            )
+        } catch (_: Exception) {
+            waitingForBackgroundLocation = false
+            completeEnable(false)
+        }
+    }
+
+    private fun registerTransitions() {
+        DriveTracking.enable(this) { enabled ->
+            runOnUiThread { completeEnable(enabled) }
+        }
+    }
+
+    private fun completeEnable(enabled: Boolean) {
+        val result = pendingResult ?: return
+        pendingResult = null
+        waitingForBackgroundLocation = false
+        if (!enabled && hadExistingRegistration) DriveTracking.disable(this)
+        hadExistingRegistration = false
+        result.success(enabled)
     }
 
     override fun onRequestPermissionsResult(
@@ -128,11 +198,7 @@ class MainActivity : FlutterActivity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode != REQUEST_DRIVE) return
-        val result = pendingResult ?: return
-        pendingResult = null
-        val granted = grantResults.isNotEmpty() &&
-            grantResults.all { it == PackageManager.PERMISSION_GRANTED }
-        result.success(if (granted) startTracking() else false)
+        continueEnable()
     }
 
     companion object {

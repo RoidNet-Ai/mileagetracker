@@ -90,7 +90,7 @@ class AppData {
       );
 
   Map<String, dynamic> toJson() => {
-        'schemaVersion': 2,
+        'schemaVersion': 3,
         'trips': trips.map((t) => t.toJson()).toList(),
         'periodReadings': periodReadings.map((r) => r.toJson()).toList(),
         'vehicles': vehicles.map((v) => v.toJson()).toList(),

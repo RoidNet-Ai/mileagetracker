@@ -3,44 +3,48 @@ import 'package:flutter/services.dart';
 import '../data/models.dart';
 import '../data/providers.dart';
 
-/// Automatic tracking: the app notices a drive is happening and records it,
-/// so a record exists even on a day the driver forgot to tap.
-///
-/// The phone does the detecting, not this app: Android's activity recognition
-/// and iOS's motion activity both run on the device, wake the app when a drive
-/// starts, and cost nothing between drives. Only the drive itself is recorded,
-/// by a foreground service with a notification the driver can see, because a
-/// trip that stops recording when the app is closed is worse than no automatic
-/// tracking at all: the person would trust it.
-///
-/// Nothing here runs until the switch in Settings is turned on, and nothing is
-/// sent anywhere: a recorded drive is written into the same log file on the
-/// phone, by the same code path a tapped trip uses.
+/// A drive record handed over by the Android service.
 class DriveRecord {
   const DriveRecord({
     required this.id,
     required this.startAt,
     required this.endAt,
     required this.distanceKm,
+    this.rejectedFixCount = 0,
+    this.error,
   });
 
   final String id;
   final DateTime startAt;
   final DateTime endAt;
   final double distanceKm;
+  final int rejectedFixCount;
+  final String? error;
 
   Duration get duration => endAt.difference(startAt);
 
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'startAt': startAt.toUtc().toIso8601String(),
+        'endAt': endAt.toUtc().toIso8601String(),
+        'distanceKm': distanceKm,
+        'rejectedFixCount': rejectedFixCount,
+        'error': error,
+      };
+
   /// A drive the phone hands over, or null when the record cannot be read.
-  /// A malformed drive is dropped rather than guessed at, and it is dropped
-  /// loudly enough to be visible in the log count.
+  /// A malformed drive is dropped rather than guessed at.
   static DriveRecord? fromJson(Object? value) {
     if (value is! Map) return null;
     final id = value['id'];
     final start = value['startAt'];
     final end = value['endAt'];
     final distance = value['distanceKm'];
+    final rejected = value['rejectedFixCount'] ?? 0;
+    final error = value['error'];
     if (id is! String || start is! String || end is! String) return null;
+    if (rejected is! int || rejected < 0) return null;
+    if (error != null && error is! String) return null;
     final startAt = DateTime.tryParse(start);
     final endAt = DateTime.tryParse(end);
     if (startAt == null || endAt == null || endAt.isBefore(startAt)) return null;
@@ -50,6 +54,25 @@ class DriveRecord {
       startAt: startAt.toLocal(),
       endAt: endAt.toLocal(),
       distanceKm: distance.toDouble(),
+      rejectedFixCount: rejected,
+      error: error is String ? error : null,
+    );
+  }
+}
+
+class TrackingStatus {
+  const TrackingStatus({this.rejectedFixCount = 0, this.error});
+
+  final int rejectedFixCount;
+  final String? error;
+
+  static TrackingStatus fromJson(Object? value) {
+    if (value is! Map) return const TrackingStatus();
+    final rejected = value['rejectedFixCount'];
+    final error = value['error'];
+    return TrackingStatus(
+      rejectedFixCount: rejected is int && rejected >= 0 ? rejected : 0,
+      error: error is String && error.isNotEmpty ? error : null,
     );
   }
 }
@@ -66,9 +89,7 @@ class AutoTracker {
 
   final MethodChannel _channel;
 
-  /// Whether this phone can detect a drive at all. A phone without the
-  /// service that recognises activity says so, and the screen says it back
-  /// instead of offering a switch that cannot work.
+  /// Whether this phone can recognise a drive at all.
   Future<bool> isSupported() async {
     try {
       return await _channel.invokeMethod<bool>('isSupported') ?? false;
@@ -79,12 +100,23 @@ class AutoTracker {
     }
   }
 
-  /// Turns detection on and asks for the permissions at that moment. Returns
-  /// true only when the phone actually granted what a background drive needs;
-  /// a half-granted permission would record nothing and look like it worked.
+  Future<bool> isEnabled() async {
+    try {
+      return await _channel.invokeMethod<bool>('isTrackingEnabled') ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  /// Turns detection on. True means permissions are present and the native
+  /// transition subscription was confirmed by Play services.
   Future<bool> enable() async {
     try {
       return await _channel.invokeMethod<bool>('enable') ?? false;
+    } on MissingPluginException {
+      return false;
     } on PlatformException {
       return false;
     }
@@ -94,9 +126,9 @@ class AutoTracker {
     try {
       await _channel.invokeMethod<void>('disable');
     } on PlatformException {
-      // Turning it off locally already stops the app from using anything the
-      // phone might still hand over, so a failure here is not a reason to
-      // leave the switch on.
+      // The setting remains off locally even if native unregistering fails.
+    } on MissingPluginException {
+      // iOS detection is not implemented yet.
     }
   }
 
@@ -115,40 +147,49 @@ class AutoTracker {
     }
   }
 
-  /// Marks the drives as taken, so the same drive is never added twice.
   Future<void> acknowledge(List<String> ids) async {
     if (ids.isEmpty) return;
     try {
       await _channel.invokeMethod<void>('clearDrives', {'ids': ids});
     } on PlatformException {
-      // Left unacknowledged, the same drive comes back on the next resume and
-      // the intake's overlap check refuses it a second time. A duplicate is
-      // never written; at worst the check runs again.
+      // Left unacknowledged; the overlap check prevents duplicate log entries.
+    } on MissingPluginException {
+      // iOS detection is not implemented yet.
+    }
+  }
+
+  Future<TrackingStatus> status() async {
+    try {
+      return TrackingStatus.fromJson(
+        await _channel.invokeMethod<Object?>('trackingStatus'),
+      );
+    } on PlatformException {
+      return const TrackingStatus();
+    } on MissingPluginException {
+      return const TrackingStatus();
+    }
+  }
+
+  Future<void> clearStatus() async {
+    try {
+      await _channel.invokeMethod<void>('clearTrackingStatus');
+    } on PlatformException {
+      // The status remains available for the next settings visit.
+    } on MissingPluginException {
+      // iOS detection is not implemented yet.
     }
   }
 }
 
-/// Takes the drives the phone recorded and puts them in the log.
-///
-/// The rules are deliberately conservative: a drive that overlaps a trip the
-/// driver already logged is not a second trip, and a drive that is too short
-/// or too slow to be a journey is not one either. A record that appears twice
-/// is a record a tax office will ask about.
+/// Takes the drives the phone recorded and puts valid, non-overlapping trips in
+/// the log. Invalid measurements are not turned into plausible-looking miles.
 class DriveIntake {
   const DriveIntake();
 
-  /// Shortest drive that counts as a journey. Under this the phone is picking
-  /// up a car park, a drive-through or a GPS wobble.
   static const double minKm = 0.2;
-
-  /// Shortest time that counts as a journey, for the same reason.
   static const Duration minDuration = Duration(minutes: 2);
-
-  /// A drive that starts or ends within this much of an existing trip is
-  /// treated as that trip: the driver was already recording it.
   static const Duration overlap = Duration(minutes: 10);
 
-  /// Adds the pending drives to the log and returns how many were added.
   Future<int> absorb(AppController controller, AutoTracker tracker) async {
     final drives = await tracker.pending();
     if (drives.isEmpty) return 0;
@@ -156,17 +197,39 @@ class DriveIntake {
     final vehicle = controller.currentVehicle;
     if (vehicle == null) return 0;
 
-    final taken = <String>[];
-    var added = 0;
-    for (final drive in drives) {
-      taken.add(drive.id);
-      if (drive.distanceKm < minKm || drive.duration < minDuration) continue;
-      // A trip the driver is in the middle of, or one already logged over the
-      // same hours, is the same journey: the app does not add it twice.
-      if (controller.runningTrip != null) continue;
-      if (controller.trips.any((t) => _sameJourney(t, drive))) continue;
+    final accepted = tripsFromPending(
+      drives: drives,
+      existingTrips: controller.trips,
+      vehicle: vehicle,
+    );
+    for (final trip in accepted) {
+      await controller.addRecordedTrip(trip);
+    }
+    await tracker.acknowledge(drives.map((drive) => drive.id).toList());
+    return accepted.length;
+  }
 
-      await controller.addRecordedTrip(
+  /// Pure conversion shared by intake and backup export. It only includes
+  /// complete measurements that pass the log's thresholds and overlap rules.
+  static List<Trip> tripsFromPending({
+    required Iterable<DriveRecord> drives,
+    required Iterable<Trip> existingTrips,
+    required Vehicle vehicle,
+  }) {
+    final existing = existingTrips.toList();
+    if (existing.any((trip) => trip.running)) return const [];
+    final added = <Trip>[];
+    for (final drive in drives) {
+      if (drive.error != null ||
+          drive.distanceKm < minKm ||
+          drive.duration < minDuration) {
+        continue;
+      }
+      if (existing.any((trip) => _sameJourney(trip, drive)) ||
+          added.any((trip) => _sameJourney(trip, drive))) {
+        continue;
+      }
+      added.add(
         Trip(
           id: 'auto-${drive.id}',
           vehicleId: vehicle.id,
@@ -175,17 +238,13 @@ class DriveIntake {
           countryCode: vehicle.countryCode,
           startAt: drive.startAt,
           endAt: drive.endAt,
-          // The phone measured kilometres, so the record is in kilometres
-          // whatever the vehicle's country reads: converting a measured
-          // distance into miles here would round it twice.
           distanceKm: drive.distanceKm,
           unit: unitKm,
           autoRecorded: true,
+          rejectedFixCount: drive.rejectedFixCount,
         ),
       );
-      added++;
     }
-    await tracker.acknowledge(taken);
     return added;
   }
 

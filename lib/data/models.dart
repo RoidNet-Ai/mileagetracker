@@ -206,8 +206,10 @@ class Trip {
     this.toAddress = '',
     this.running = false,
     this.autoRecorded = false,
+    this.rejectedFixCount = 0,
   })  : assert(distance == null || distanceKm == null,
             'give the distance once, in the unit it was typed in'),
+        assert(rejectedFixCount >= 0, 'rejected fix count cannot be negative'),
         // A pair of odometer readings is evidence; a typed distance beside it
         // is not a second fact. When both readings are present the distance is
         // their difference, so a trip can never carry a distance that
@@ -255,6 +257,9 @@ class Trip {
   /// to be able to say which of its distances were measured by the phone.
   final bool autoRecorded;
 
+  /// Number of impossible-speed location fixes excluded from this recorded trip.
+  final int rejectedFixCount;
+
   Duration get duration =>
       (endAt ?? DateTime.now()).difference(startAt);
 
@@ -297,6 +302,7 @@ class Trip {
     String? toAddress,
     bool? running,
     bool? autoRecorded,
+    int? rejectedFixCount,
     bool clearEnd = false,
     bool clearOdometers = false,
   }) =>
@@ -320,6 +326,7 @@ class Trip {
         toAddress: toAddress ?? this.toAddress,
         running: running ?? this.running,
         autoRecorded: autoRecorded ?? this.autoRecorded,
+        rejectedFixCount: rejectedFixCount ?? this.rejectedFixCount,
       );
 
   Map<String, dynamic> toJson() => {
@@ -341,6 +348,7 @@ class Trip {
         'toAddress': toAddress,
         'running': running,
         'autoRecorded': autoRecorded,
+        'rejectedFixCount': rejectedFixCount,
       };
 
   factory Trip.fromJson(Map<String, dynamic> j) => Trip(
@@ -370,5 +378,6 @@ class Trip {
         toAddress: (j['toAddress'] as String?) ?? '',
         running: (j['running'] as bool?) ?? false,
         autoRecorded: (j['autoRecorded'] as bool?) ?? false,
+        rejectedFixCount: (j['rejectedFixCount'] as int?) ?? 0,
       );
 }

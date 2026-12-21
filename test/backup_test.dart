@@ -7,6 +7,7 @@ import 'package:mileagetracker/data/models.dart';
 import 'package:mileagetracker/data/providers.dart';
 import 'package:mileagetracker/data/store.dart';
 import 'package:mileagetracker/report/export.dart';
+import 'package:mileagetracker/tracking/auto_tracking.dart';
 
 /// The backup is the thing that makes a lost phone survivable, so it is tested
 /// the way it is used: export the log, wipe the phone, import the file, and
@@ -138,6 +139,7 @@ void main() {
     expect(report.vehicles, 2);
     expect(report.photos, 1);
     expect(report.missingPhotos, isEmpty);
+    expect(report.autoTrackingRequested, isTrue);
 
     // The same report, row for row and figure for figure.
     expect(reportRows(controller), before);
@@ -161,9 +163,30 @@ void main() {
         sample().vehicles.map((v) => v.toJson()).toList());
     expect(controller.periodReadings.map((r) => r.toJson()).toList(),
         sample().periodReadings.map((r) => r.toJson()).toList());
-    expect(controller.settings.toJson(), sample().settings.toJson());
+    expect(controller.settings.toJson(),
+        sample().settings.copyWith(autoTrackEnabled: false).toJson());
     expect(controller.categories.map((c) => c.id).toList(),
         sample().categories.map((c) => c.id).toList());
+  });
+
+  test('pending native drives are included as trips in the backup file', () async {
+    final text = await Backup.encode(
+      controller.store,
+      pendingDrives: [
+        DriveRecord(
+          id: 'pending-1',
+          startAt: DateTime(2026, 12, 2, 8),
+          endAt: DateTime(2026, 12, 2, 8, 30),
+          distanceKm: 12.4,
+          rejectedFixCount: 2,
+        ),
+      ],
+    );
+    final backup = Backup.decode(text);
+    final trip = backup.data.trips.singleWhere((t) => t.id == 'auto-pending-1');
+    expect(trip.autoRecorded, isTrue);
+    expect(trip.effectiveKm, closeTo(12.4, 1e-9));
+    expect(trip.rejectedFixCount, 2);
   });
 
   test('a restore leaves the log as it was when the file is refused', () async {
@@ -231,6 +254,18 @@ void main() {
     await refused((t) => t['vehicleId'] = 'v9');
     await refused((t) => t['categoryId'] = 'nope');
     await refused((t) => t['startAt'] = 'yesterday');
+  });
+
+  test('a schema 2 backup still restores with no rejected-fix metadata', () async {
+    final root = jsonDecode(await Backup.encode(controller.store)) as Map<String, dynamic>;
+    root['schemaVersion'] = 2;
+    final data = root['data'] as Map<String, dynamic>;
+    data['schemaVersion'] = 2;
+    for (final trip in data['trips'] as List) {
+      (trip as Map<String, dynamic>).remove('rejectedFixCount');
+    }
+    final backup = Backup.decode(jsonEncode(root));
+    expect(backup.data.trips.every((trip) => trip.rejectedFixCount == 0), isTrue);
   });
 
   test('a backup from a newer app is refused with the reason', () async {

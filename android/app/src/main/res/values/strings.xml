@@ -7,4 +7,12 @@
     <string name="drive_notification_title">Recording this drive</string>
     <string name="drive_notification_body">Mileage Tracker is logging this trip. Tap to open, or stop it here.</string>
     <string name="drive_notification_stop">Stop</string>
+    <string name="drive_tracking_permission_title">Turn on automatic tracking?</string>
+    <string name="drive_tracking_permission_message">Activity recognition notices when you enter a vehicle. Location is used only while a detected drive is recorded. Allow the requested permissions, including notifications for the Stop control.</string>
+    <string name="drive_tracking_continue">Continue</string>
+    <string name="drive_background_permission_title">Allow location all the time</string>
+    <string name="drive_background_permission_message">Choose “Allow all the time” in Settings so a detected drive can be recorded after the app is closed. Location is used only during the drive. You can cancel and log trips manually.</string>
+    <string name="drive_open_settings">Open settings</string>
+    <string name="drive_notification_rejected_fixes">Recording. Ignored %1$d location fixes.</string>
+    <string name="drive_notification_location_error">Location updates failed. Stop and check permissions.</string>
 </resources>

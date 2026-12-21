@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drive_channel_name">Fahrtaufzeichnung</string>
+    <string name="drive_notification_title">Diese Fahrt wird aufgezeichnet</string>
+    <string name="drive_notification_body">Mileage Tracker protokolliert diese Fahrt. Tippe zum Öffnen oder stoppe sie hier.</string>
+    <string name="drive_notification_stop">Stoppen</string>
+    <string name="drive_tracking_permission_title">Automatische Aufzeichnung einschalten?</string>
+    <string name="drive_tracking_permission_message">Das Telefon erkennt, wenn du in ein Fahrzeug steigst. Der Standort wird nur während einer erkannten Fahrt erfasst. Erlaube die angeforderten Berechtigungen, einschließlich Benachrichtigungen für die Stopp-Schaltfläche.</string>
+    <string name="drive_tracking_continue">Weiter</string>
+    <string name="drive_background_permission_title">Standortzugriff immer erlauben</string>
+    <string name="drive_background_permission_message">Wähle in den Einstellungen „Immer erlauben“, damit eine erkannte Fahrt aufgezeichnet werden kann, wenn die App geschlossen ist. Der Standort wird nur während der Fahrt verwendet. Du kannst abbrechen und Fahrten manuell protokollieren.</string>
+    <string name="drive_open_settings">Einstellungen öffnen</string>
+    <string name="drive_notification_rejected_fixes">Aufzeichnung läuft. %1$d Standortaktualisierungen ignoriert.</string>
+    <string name="drive_notification_location_error">Standortaktualisierungen fehlgeschlagen. Stoppe die Aufzeichnung und prüfe die Berechtigungen.</string>
+</resources>

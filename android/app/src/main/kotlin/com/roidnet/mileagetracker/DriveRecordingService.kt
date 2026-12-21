@@ -19,23 +19,15 @@ import com.google.android.gms.location.Priority
 import java.time.Instant
 import java.util.UUID
 
-/**
- * Records one drive, and says so on the phone while it does.
- *
- * A foreground service with a notification, because a trip that stops
- * recording when the app is closed is worse than no automatic tracking at all:
- * the person would trust a log that quietly has a hole in it. The notification
- * is the price of the record and also the way to stop it.
- *
- * The location request is balanced accuracy at 20 seconds and 25 metres. That
- * is enough to measure a drive to a few metres over a journey, and it is
- * switched off the moment the phone says the person has left the vehicle.
- */
+/** Records a drive and keeps its in-flight state across service recreation. */
 class DriveRecordingService : Service() {
 
+    private var driveId: String? = null
     private var startAt: Instant? = null
     private var last: Location? = null
     private var metres = 0.0
+    private var rejectedFixCount = 0
+    private var locationError: String? = null
 
     private val callback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
@@ -43,15 +35,17 @@ class DriveRecordingService : Service() {
                 val previous = last
                 if (previous != null) {
                     val step = previous.distanceTo(location)
-                    // A jump no car could make in the time between two fixes is
-                    // a bad fix, not a drive: counting it would put invented
-                    // kilometres in a tax log.
                     val seconds = (location.time - previous.time) / 1000.0
-                    val plausible = seconds <= 0 || step / seconds < 70.0
-                    if (plausible) metres += step
+                    if (seconds > 0 && step / seconds < MAX_SPEED_METRES_PER_SECOND) {
+                        metres += step
+                    } else {
+                        rejectedFixCount++
+                    }
                 }
                 last = location
+                persistRecordingState()
             }
+            if (rejectedFixCount > 0 || locationError != null) updateNotification()
         }
     }
 
@@ -63,11 +57,82 @@ class DriveRecordingService : Service() {
             return START_NOT_STICKY
         }
         if (startAt == null) {
-            startAt = Instant.now()
+            restoreOrBegin()
             startForeground(NOTIFICATION_ID, notification())
             requestUpdates()
         }
         return START_STICKY
+    }
+
+    private fun restoreOrBegin() {
+        val prefs = DriveTracking.prefs(this)
+        val savedStart = prefs.getString(DriveTracking.KEY_RECORDING_START_AT, null)
+        val restoredStart = savedStart?.let { runCatching { Instant.parse(it) }.getOrNull() }
+        if (restoredStart != null) {
+            startAt = restoredStart
+            driveId = prefs.getString(DriveTracking.KEY_RECORDING_ID, null) ?: UUID.randomUUID().toString()
+            metres = prefs.getString(DriveTracking.KEY_RECORDING_METRES, "0")?.toDoubleOrNull() ?: 0.0
+            rejectedFixCount = prefs.getInt(DriveTracking.KEY_RECORDING_REJECTED, 0)
+            locationError = prefs.getString(DriveTracking.KEY_RECORDING_ERROR, null)
+            val latitude = prefs.getString(DriveTracking.KEY_LAST_LATITUDE, null)?.toDoubleOrNull()
+            val longitude = prefs.getString(DriveTracking.KEY_LAST_LONGITUDE, null)?.toDoubleOrNull()
+            val time = prefs.getLong(DriveTracking.KEY_LAST_LOCATION_TIME, 0L)
+            if (latitude != null && longitude != null && time > 0L) {
+                last = Location("restored").apply {
+                    this.latitude = latitude
+                    this.longitude = longitude
+                    this.time = time
+                }
+            }
+            persistRecordingState()
+            return
+        }
+        if (savedStart != null) {
+            DriveTracking.recordTrackingError(this, "recording_state_unreadable")
+        }
+        driveId = UUID.randomUUID().toString()
+        startAt = Instant.now()
+        last = null
+        metres = 0.0
+        rejectedFixCount = 0
+        locationError = null
+        persistRecordingState()
+    }
+
+    private fun persistRecordingState() {
+        val editor = DriveTracking.prefs(this).edit()
+            .putString(DriveTracking.KEY_RECORDING_ID, driveId)
+            .putString(DriveTracking.KEY_RECORDING_START_AT, startAt?.toString())
+            .putString(DriveTracking.KEY_RECORDING_METRES, metres.toString())
+            .putInt(DriveTracking.KEY_RECORDING_REJECTED, rejectedFixCount)
+            .putString(DriveTracking.KEY_RECORDING_ERROR, locationError)
+        val location = last
+        if (location == null) {
+            editor.remove(DriveTracking.KEY_LAST_LATITUDE)
+                .remove(DriveTracking.KEY_LAST_LONGITUDE)
+                .remove(DriveTracking.KEY_LAST_LOCATION_TIME)
+        } else {
+            editor.putString(DriveTracking.KEY_LAST_LATITUDE, location.latitude.toString())
+                .putString(DriveTracking.KEY_LAST_LONGITUDE, location.longitude.toString())
+                .putLong(DriveTracking.KEY_LAST_LOCATION_TIME, location.time)
+        }
+        if (!editor.commit()) {
+            locationError = "recording_state_save_failed"
+            DriveTracking.recordTrackingError(this, locationError!!)
+        }
+    }
+
+    private fun clearRecordingState() {
+        DriveTracking.prefs(this).edit()
+            .remove(DriveTracking.KEY_RECORDING_ID)
+            .remove(DriveTracking.KEY_RECORDING_START_AT)
+            .remove(DriveTracking.KEY_RECORDING_METRES)
+            .remove(DriveTracking.KEY_RECORDING_REJECTED)
+            .remove(DriveTracking.KEY_RECORDING_ERROR)
+            .remove(DriveTracking.KEY_LAST_LATITUDE)
+            .remove(DriveTracking.KEY_LAST_LONGITUDE)
+            .remove(DriveTracking.KEY_LAST_LOCATION_TIME)
+            .commit()
     }
 
     private fun requestUpdates() {
@@ -75,35 +140,61 @@ class DriveRecordingService : Service() {
             Priority.PRIORITY_BALANCED_POWER_ACCURACY,
             INTERVAL_MS,
         )
-            .setMinUpdateDistanceMeters(25f)
+            .setMinUpdateDistanceMeters(MIN_UPDATE_DISTANCE_METRES)
             .setWaitForAccurateLocation(false)
             .build()
-        runCatching {
+        try {
             LocationServices.getFusedLocationProviderClient(this)
                 .requestLocationUpdates(request, callback, mainLooper)
+                .addOnFailureListener {
+                    locationError = "location_updates_failed"
+                    DriveTracking.recordTrackingError(this, locationError!!)
+                    persistRecordingState()
+                    updateNotification()
+                }
+        } catch (_: SecurityException) {
+            locationError = "location_permission_missing"
+            DriveTracking.recordTrackingError(this, locationError!!)
+            persistRecordingState()
+            updateNotification()
+        } catch (_: Exception) {
+            locationError = "location_updates_failed"
+            DriveTracking.recordTrackingError(this, locationError!!)
+            persistRecordingState()
+            updateNotification()
         }
     }
 
-    /** Ends the drive and hands it to the app's list of recorded drives. */
+    /** Ends the drive and hands its complete measurement and warnings to Dart. */
     private fun finish() {
         runCatching {
             LocationServices.getFusedLocationProviderClient(this)
                 .removeLocationUpdates(callback)
+        }.onFailure {
+            locationError = locationError ?: "location_updates_stop_failed"
         }
         val start = startAt
-        val km = metres / 1000.0
-        if (start != null && km > 0.0) {
+        if (start != null) {
+            if (metres <= 0.0 && locationError == null) {
+                locationError = "no_location_fixes"
+            }
             DriveTracking.addDrive(
                 this,
-                UUID.randomUUID().toString(),
+                driveId ?: UUID.randomUUID().toString(),
                 start.toString(),
                 Instant.now().toString(),
-                km,
+                metres / 1000.0,
+                rejectedFixCount,
+                locationError,
             )
         }
         startAt = null
+        driveId = null
         last = null
         metres = 0.0
+        rejectedFixCount = 0
+        locationError = null
+        clearRecordingState()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -131,9 +222,14 @@ class DriveRecordingService : Service() {
             Intent(this, DriveRecordingService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        val body = when {
+            locationError != null -> getString(R.string.drive_notification_location_error)
+            rejectedFixCount > 0 -> getString(R.string.drive_notification_rejected_fixes, rejectedFixCount)
+            else -> getString(R.string.drive_notification_body)
+        }
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(getString(R.string.drive_notification_title))
-            .setContentText(getString(R.string.drive_notification_body))
+            .setContentText(body)
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
             .setOngoing(true)
             .setContentIntent(open)
@@ -141,11 +237,18 @@ class DriveRecordingService : Service() {
             .build()
     }
 
+    private fun updateNotification() {
+        if (startAt == null) return
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification())
+    }
+
     override fun onDestroy() {
         runCatching {
             LocationServices.getFusedLocationProviderClient(this)
                 .removeLocationUpdates(callback)
         }
+        // Do not clear persisted state here. Android can recreate a START_STICKY
+        // service after process death, and the next instance resumes this drive.
         super.onDestroy()
     }
 
@@ -153,21 +256,31 @@ class DriveRecordingService : Service() {
         private const val CHANNEL_ID = "drive_recording"
         private const val NOTIFICATION_ID = 4212
         private const val INTERVAL_MS = 20_000L
+        private const val MIN_UPDATE_DISTANCE_METRES = 25f
+        private const val MAX_SPEED_METRES_PER_SECOND = 70.0
         private const val ACTION_STOP = "com.roidnet.mileagetracker.STOP_RECORDING"
 
         fun start(context: Context) {
-            val intent = Intent(context, DriveRecordingService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
+            try {
+                val intent = Intent(context, DriveRecordingService::class.java)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(intent)
+                } else {
+                    context.startService(intent)
+                }
+            } catch (_: Exception) {
+                DriveTracking.recordTrackingError(context, "foreground_service_start_failed")
             }
         }
 
         fun stop(context: Context) {
             val intent = Intent(context, DriveRecordingService::class.java)
                 .setAction(ACTION_STOP)
-            runCatching { context.startService(intent) }
+            try {
+                context.startService(intent)
+            } catch (_: Exception) {
+                DriveTracking.recordTrackingError(context, "foreground_service_stop_failed")
+            }
         }
     }
 }

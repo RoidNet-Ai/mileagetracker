@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drive_channel_name">Sürüş kaydı</string>
+    <string name="drive_notification_title">Bu sürüş kaydediliyor</string>
+    <string name="drive_notification_body">Mileage Tracker bu yolculuğu kaydediyor. Açmak için dokunun veya buradan durdurun.</string>
+    <string name="drive_notification_stop">Durdur</string>
+    <string name="drive_tracking_permission_title">Otomatik takip açılsın mı?</string>
+    <string name="drive_tracking_permission_message">Telefon araca bindiğinizi algılar. Konum yalnızca algılanan sürüş kaydedilirken kullanılır. Kayıt sırasında Durdur denetiminin görünmesi için bildirimler dahil istenen izinleri verin.</string>
+    <string name="drive_tracking_continue">Devam</string>
+    <string name="drive_background_permission_title">Konum erişimine her zaman izin ver</string>
+    <string name="drive_background_permission_message">Uygulama kapalıyken algılanan bir sürüşün kaydedilmesi için Ayarlar’da konuma her zaman izin verin. Konum yalnızca sürüş sırasında kullanılır. İptal edip sürüşleri elle kaydedebilirsiniz.</string>
+    <string name="drive_open_settings">Ayarları aç</string>
+    <string name="drive_notification_rejected_fixes">Kayıt sürüyor. %1$d konum güncellemesi yok sayıldı.</string>
+    <string name="drive_notification_location_error">Konum güncellenemedi. Kaydı durdurup izinleri kontrol edin.</string>
+</resources>

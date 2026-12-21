@@ -344,7 +344,19 @@ class _TrackingCardState extends State<_TrackingCard> {
   Future<void> _probe() async {
     final supported = await _tracker.isSupported();
     if (!mounted) return;
-    setState(() => _supported = supported);
+    final status = await _tracker.status();
+    if (!mounted) return;
+    final s = Strings.of(context);
+    final notes = <String>[
+      if (status.error != null) s.t('trackingRecordingIssue'),
+      if (status.rejectedFixCount > 0)
+        s.t('trackingRejectedFixes', {'n': '${status.rejectedFixCount}'}),
+    ];
+    setState(() {
+      _supported = supported;
+      if (notes.isNotEmpty) _note = notes.join(' ');
+    });
+    if (notes.isNotEmpty) await _tracker.clearStatus();
   }
 
   Future<void> _toggle(AppController c, bool wanted) async {
@@ -421,6 +433,7 @@ class _BackupCard extends StatefulWidget {
 }
 
 class _BackupCardState extends State<_BackupCard> {
+  final _tracker = AutoTracker();
   bool _busy = false;
   String? _message;
   bool _failed = false;
@@ -433,7 +446,10 @@ class _BackupCardState extends State<_BackupCard> {
       _failed = false;
     });
     try {
-      final file = await Backup.writeFile(c.store);
+      final file = await Backup.writeFile(
+        c.store,
+        pendingDrives: await _tracker.pending(),
+      );
       await SharePlus.instance.share(
         ShareParams(files: [XFile(file.path)], subject: s.t('backupTitle')),
       );
@@ -477,6 +493,19 @@ class _BackupCardState extends State<_BackupCard> {
       final go = await _confirm(c, s, backup);
       if (!go) return;
       final report = await Backup.restore(c, text);
+      var trackingSupported = true;
+      var trackingEnabled = false;
+      if (report.autoTrackingRequested) {
+        trackingSupported = await _tracker.isSupported();
+        if (trackingSupported) {
+          trackingEnabled = await _tracker.enable();
+          if (trackingEnabled) {
+            await c.saveSettings(c.settings.copyWith(autoTrackEnabled: true));
+          }
+        }
+      } else if (await _tracker.isEnabled()) {
+        await _tracker.disable();
+      }
       if (!mounted) return;
       setState(() {
         _message = [
@@ -487,6 +516,14 @@ class _BackupCardState extends State<_BackupCard> {
           }),
           if (report.missingPhotos.isNotEmpty)
             s.t('backupMissingPhotos', {'n': '${report.missingPhotos.length}'}),
+          if (report.autoTrackingRequested)
+            s.t(
+              trackingEnabled
+                  ? 'trackingOn'
+                  : trackingSupported
+                      ? 'trackingNeedsPermission'
+                      : 'trackingUnsupported',
+            ),
         ].join(' ');
       });
     } on BackupRefusal catch (refusal) {

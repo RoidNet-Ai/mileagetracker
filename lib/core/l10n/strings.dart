@@ -233,6 +233,8 @@ class Strings {
           'This phone cannot detect a drive by itself. Log trips with the button on the Drive tab.',
       'trackingRecorded': 'Recorded automatically',
       'trackingRecordedHint': 'Add the purpose so the claim is right',
+      'trackingRejectedFixes': '{n} location fixes were ignored',
+      'trackingRecordingIssue': 'Location recording had a problem. Check permissions before the next drive.',
       'backupTitle': 'Backup',
       'backupIntro':
           'A file you keep. No account and no server: export it to your own storage and restore it on any phone.',
@@ -506,6 +508,8 @@ class Strings {
           'هذا الهاتف لا يستطيع اكتشاف الرحلة بنفسه. سجّل رحلاتك بزر البدء في صفحة القيادة.',
       'trackingRecorded': 'سُجّلت تلقائيًا',
       'trackingRecordedHint': 'أضف الغرض ليكون الاحتساب صحيحًا',
+      'trackingRejectedFixes': 'تم تجاهل {n} من تحديثات الموقع غير الدقيقة',
+      'trackingRecordingIssue': 'حدثت مشكلة في تسجيل الموقع. تحقّق من الأذونات قبل الرحلة التالية.',
       'backupTitle': 'النسخ الاحتياطي',
       'backupIntro':
           'ملف تملكه أنت. بلا حساب وبلا خادم: صدّره إلى مساحتك الخاصة واستعده على أي هاتف.',
@@ -778,6 +782,8 @@ class Strings {
           'Bu telefon sürüşü kendi algılayamıyor. Yolculukları Sürüş sekmesindeki düğmeyle kaydet.',
       'trackingRecorded': 'Otomatik kaydedildi',
       'trackingRecordedHint': 'Hesabın doğru olması için amacı ekle',
+      'trackingRejectedFixes': '{n} konum güncellemesi yok sayıldı',
+      'trackingRecordingIssue': 'Konum kaydında sorun oluştu. Sonraki sürüşten önce izinleri kontrol et.',
       'backupTitle': 'Yedek',
       'backupIntro':
           'Sende kalan bir dosya. Hesap yok, sunucu yok: kendi depona aktar, istediğin telefonda geri yükle.',
@@ -1054,6 +1060,8 @@ class Strings {
           'Dieses Telefon kann eine Fahrt nicht selbst erkennen. Erfasse Fahrten über die Taste im Fahren-Tab.',
       'trackingRecorded': 'Automatisch aufgezeichnet',
       'trackingRecordedHint': 'Zweck ergänzen, damit die Berechnung stimmt',
+      'trackingRejectedFixes': '{n} Standortaktualisierungen wurden ignoriert',
+      'trackingRecordingIssue': 'Bei der Standortaufzeichnung ist ein Problem aufgetreten. Prüfe die Berechtigungen vor der nächsten Fahrt.',
       'backupTitle': 'Sicherung',
       'backupIntro':
           'Eine Datei, die dir gehört. Kein Konto, kein Server: exportiere sie in deinen eigenen Speicher und stelle sie auf jedem Telefon wieder her.',

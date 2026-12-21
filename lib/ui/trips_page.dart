@@ -83,6 +83,9 @@ class TripRow extends StatelessWidget {
                         '${Money.number(trip.effectiveDistance, s.code)} '
                         '${s.unitFor(trip.effectiveDistance, miles: trip.unit == unitMiles)}',
                       ),
+                      if (trip.autoRecorded) s.t('trackingRecorded'),
+                      if (trip.rejectedFixCount > 0)
+                        s.t('trackingRejectedFixes', {'n': '${trip.rejectedFixCount}'}),
                       if (trip.client.trim().isNotEmpty) trip.client,
                       if (vehicle != null) vehicle.name,
                     ].join('  ·  '),

@@ -31,24 +31,50 @@ class MileageApp extends StatefulWidget {
 class _MileageAppState extends State<MileageApp>
     with WidgetsBindingObserver {
   bool _resumed = true;
+  bool _startingUp = true;
   late bool _intro = widget.showIntro;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    // A drive recorded while the app was closed is waiting in the phone's own
-    // list. It is taken the moment the app opens, before the first frame
-    // settles, so the log is never behind the phone.
-    unawaited(_absorbDrives());
+    unawaited(_syncTrackingAndAbsorb());
   }
 
-  /// Moves any drive the phone recorded into the log. Cheap and silent: it
-  /// does nothing at all when automatic tracking is off, which is the default.
-  Future<void> _absorbDrives() async {
+  /// A saved switch is only a previous-device preference. Re-register it on
+  /// this phone and keep the switch off until the native setup succeeds.
+  Future<void> _syncTrackingAndAbsorb() async {
     final controller = widget.controller;
-    if (!controller.settings.autoTrackEnabled) return;
-    await const DriveIntake().absorb(controller, AutoTracker());
+    final tracker = AutoTracker();
+    try {
+      if (controller.settings.autoTrackEnabled) {
+        await controller.saveSettings(
+          controller.settings.copyWith(autoTrackEnabled: false),
+        );
+        if (await tracker.isSupported() && await tracker.enable()) {
+          await controller.saveSettings(
+            controller.settings.copyWith(autoTrackEnabled: true),
+          );
+        }
+      } else if (await tracker.isEnabled()) {
+        await tracker.disable();
+      }
+    } catch (_) {
+      if (controller.settings.autoTrackEnabled) {
+        await controller.saveSettings(
+          controller.settings.copyWith(autoTrackEnabled: false),
+        );
+      }
+    } finally {
+      _startingUp = false;
+      await const DriveIntake().absorb(controller, tracker);
+    }
+  }
+
+  /// Moves any native pending drive into the log, even if tracking is now off.
+  Future<void> _absorbDrives() async {
+    if (_startingUp) return;
+    await const DriveIntake().absorb(widget.controller, AutoTracker());
   }
 
   @override

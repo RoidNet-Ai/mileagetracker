@@ -13,53 +13,77 @@ import com.google.android.gms.location.DetectedActivity
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * Drive detection, the cheap half of automatic tracking.
- *
- * The phone's activity recognition service already watches for a change of
- * activity, on the device, for every app that asks: it is a detection cost,
- * not a tracking cost. This app asks it for two transitions only - into a
- * vehicle and out of one - and starts recording when a drive begins. Between
- * drives there is no location request at all, which is the difference between
- * a few percent of battery on a day of driving and a few percent on every day.
- *
- * Activity recognition rather than a low-power location request is the route
- * chosen here because it is the only one that costs nothing when the person is
- * not driving, and it is already installed on the phone. The trade-off is
- * stated on the switch itself.
- */
+/** Activity-recognition registration and durable handoff to the Flutter log. */
 object DriveTracking {
 
     private const val PREFS = "drive_tracking"
     private const val KEY_ENABLED = "enabled"
     private const val KEY_PENDING = "pending_drives"
+    private const val KEY_LAST_REJECTED = "last_rejected_fix_count"
+    private const val KEY_LAST_ERROR = "last_recording_error"
 
-    fun enable(context: Context): Boolean {
+    const val KEY_RECORDING_ID = "recording_id"
+    const val KEY_RECORDING_START_AT = "recording_start_at"
+    const val KEY_RECORDING_METRES = "recording_metres"
+    const val KEY_RECORDING_REJECTED = "recording_rejected_fix_count"
+    const val KEY_RECORDING_ERROR = "recording_error"
+    const val KEY_LAST_LATITUDE = "recording_last_latitude"
+    const val KEY_LAST_LONGITUDE = "recording_last_longitude"
+    const val KEY_LAST_LOCATION_TIME = "recording_last_location_time"
+
+    /** Completes only when Play services confirms the transition subscription. */
+    fun enable(context: Context, onComplete: (Boolean) -> Unit) {
+        prefs(context).edit().putBoolean(KEY_ENABLED, false).commit()
         val transitions = listOf(
             transition(DetectedActivity.IN_VEHICLE, ActivityTransition.ACTIVITY_TRANSITION_ENTER),
             transition(DetectedActivity.IN_VEHICLE, ActivityTransition.ACTIVITY_TRANSITION_EXIT),
         )
-        return try {
-            val request = ActivityTransitionRequest(transitions)
+        val task = try {
             ActivityRecognition.getClient(context)
-                .requestActivityTransitionUpdates(request, pendingIntent(context))
-            prefs(context).edit().putBoolean(KEY_ENABLED, true).apply()
-            true
+                .requestActivityTransitionUpdates(ActivityTransitionRequest(transitions), pendingIntent(context))
         } catch (_: SecurityException) {
-            // The permission was not actually granted: say so rather than
-            // leaving a switch on over nothing.
-            false
+            prefs(context).edit().putBoolean(KEY_ENABLED, false).commit()
+            recordTrackingError(context, "activity_transition_permission_missing")
+            onComplete(false)
+            return
         } catch (_: Exception) {
-            false
+            prefs(context).edit().putBoolean(KEY_ENABLED, false).commit()
+            recordTrackingError(context, "activity_transition_registration_failed")
+            onComplete(false)
+            return
+        }
+        task.addOnSuccessListener {
+            val saved = prefs(context).edit().putBoolean(KEY_ENABLED, true).commit()
+            if (saved) {
+                onComplete(true)
+            } else {
+                runCatching {
+                    ActivityRecognition.getClient(context)
+                        .removeActivityTransitionUpdates(pendingIntent(context))
+                }
+                recordTrackingError(context, "tracking_state_save_failed")
+                onComplete(false)
+            }
+        }.addOnFailureListener {
+            prefs(context).edit().putBoolean(KEY_ENABLED, false).commit()
+            recordTrackingError(context, "activity_transition_registration_failed")
+            onComplete(false)
         }
     }
 
     fun disable(context: Context) {
-        runCatching {
+        if (!prefs(context).edit().putBoolean(KEY_ENABLED, false).commit()) {
+            recordTrackingError(context, "tracking_state_save_failed")
+        }
+        try {
             ActivityRecognition.getClient(context)
                 .removeActivityTransitionUpdates(pendingIntent(context))
+                .addOnFailureListener {
+                    recordTrackingError(context, "activity_transition_unregister_failed")
+                }
+        } catch (_: Exception) {
+            recordTrackingError(context, "activity_transition_unregister_failed")
         }
-        prefs(context).edit().putBoolean(KEY_ENABLED, false).apply()
         DriveRecordingService.stop(context)
     }
 
@@ -81,7 +105,10 @@ object DriveTracking {
     fun prefs(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    /** The drives the phone recorded and the log has not taken yet. */
+    fun isEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_ENABLED, false)
+
+    /** Drives the phone recorded and the log has not taken yet. */
     fun pendingDrives(context: Context): List<Map<String, Any?>> {
         val raw = prefs(context).getString(KEY_PENDING, null) ?: return emptyList()
         val out = mutableListOf<Map<String, Any?>>()
@@ -95,6 +122,8 @@ object DriveTracking {
                         "startAt" to o.getString("startAt"),
                         "endAt" to o.getString("endAt"),
                         "distanceKm" to o.getDouble("distanceKm"),
+                        "rejectedFixCount" to o.optInt("rejectedFixCount", 0),
+                        "error" to if (o.isNull("error")) null else o.optString("error"),
                     ),
                 )
             }
@@ -102,34 +131,73 @@ object DriveTracking {
         return out
     }
 
-    /** Writes one recorded drive for the app to take on its next open. */
-    fun addDrive(context: Context, id: String, startAt: String, endAt: String, km: Double) {
-        val array = JSONArray(prefs(context).getString(KEY_PENDING, "[]"))
+    /** Persists a completed drive, including quality warnings, for Dart to take. */
+    fun addDrive(
+        context: Context,
+        id: String,
+        startAt: String,
+        endAt: String,
+        km: Double,
+        rejectedFixCount: Int,
+        error: String?,
+    ) {
+        val prefs = prefs(context)
+        val array = JSONArray(prefs.getString(KEY_PENDING, "[]"))
         array.put(
             JSONObject()
                 .put("id", id)
                 .put("startAt", startAt)
                 .put("endAt", endAt)
-                .put("distanceKm", km),
+                .put("distanceKm", km)
+                .put("rejectedFixCount", rejectedFixCount)
+                .put("error", error ?: JSONObject.NULL),
         )
-        prefs(context).edit().putString(KEY_PENDING, array.toString()).apply()
+        if (!prefs.edit()
+                .putString(KEY_PENDING, array.toString())
+                .putInt(KEY_LAST_REJECTED, rejectedFixCount)
+                .putString(KEY_LAST_ERROR, error ?: "")
+                .commit()
+        ) {
+            recordTrackingError(context, "pending_drive_save_failed")
+        }
+    }
+
+    fun trackingStatus(context: Context): Map<String, Any> {
+        val prefs = prefs(context)
+        return mapOf(
+            "rejectedFixCount" to prefs.getInt(KEY_LAST_REJECTED, 0),
+            "error" to (prefs.getString(KEY_LAST_ERROR, "") ?: ""),
+        )
+    }
+
+    fun clearTrackingStatus(context: Context) {
+        prefs(context).edit()
+            .putInt(KEY_LAST_REJECTED, 0)
+            .putString(KEY_LAST_ERROR, "")
+            .apply()
+    }
+
+    /** Persist a failure before the receiver returns to the system. */
+    fun recordTrackingError(context: Context, message: String) {
+        prefs(context).edit().putString(KEY_LAST_ERROR, message).commit()
     }
 
     fun clearDrives(context: Context, ids: List<String>) {
         if (ids.isEmpty()) return
-        val array = JSONArray(prefs(context).getString(KEY_PENDING, "[]"))
+        val prefs = prefs(context)
+        val array = JSONArray(prefs.getString(KEY_PENDING, "[]"))
         val kept = JSONArray()
         for (i in 0 until array.length()) {
             val o = array.getJSONObject(i)
             if (!ids.contains(o.getString("id"))) kept.put(o)
         }
-        prefs(context).edit().putString(KEY_PENDING, kept.toString()).apply()
+        prefs.edit().putString(KEY_PENDING, kept.toString()).commit()
     }
 }
 
 /**
- * The transition itself. Entering a vehicle starts the recording service;
- * leaving it stops the service, which writes the drive into the list above.
+ * Receives only the two requested transitions. A drive starts a location
+ * foreground service and leaving the vehicle stops it.
  */
 class DriveTransitionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drive_channel_name">تسجيل الرحلة</string>
+    <string name="drive_notification_title">جارٍ تسجيل هذه الرحلة</string>
+    <string name="drive_notification_body">يسجّل Mileage Tracker هذه الرحلة. اضغط للفتح أو أوقف التسجيل هنا.</string>
+    <string name="drive_notification_stop">إيقاف</string>
+    <string name="drive_tracking_permission_title">تشغيل التتبع التلقائي؟</string>
+    <string name="drive_tracking_permission_message">يتعرّف الهاتف على دخولك إلى مركبة. لا يُستخدم الموقع إلا أثناء تسجيل رحلة مكتشفة. اسمح بالأذونات المطلوبة، بما فيها الإشعارات لإظهار زر الإيقاف أثناء التسجيل.</string>
+    <string name="drive_tracking_continue">متابعة</string>
+    <string name="drive_background_permission_title">السماح للموقع طوال الوقت</string>
+    <string name="drive_background_permission_message">اختر «السماح طوال الوقت» في الإعدادات حتى يمكن تسجيل الرحلة المكتشفة بعد إغلاق التطبيق. يُستخدم الموقع أثناء الرحلة فقط. يمكنك الإلغاء وتسجيل الرحلات يدويًا.</string>
+    <string name="drive_open_settings">فتح الإعدادات</string>
+    <string name="drive_notification_rejected_fixes">جارٍ التسجيل. تم تجاهل %1$d من تحديثات الموقع.</string>
+    <string name="drive_notification_location_error">تعذّر تحديث الموقع. أوقف التسجيل وتحقّق من الأذونات.</string>
+</resources>

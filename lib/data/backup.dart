@@ -8,6 +8,7 @@ import '../rates/rate_data.dart';
 import 'models.dart';
 import 'providers.dart';
 import 'store.dart';
+import '../tracking/auto_tracking.dart';
 
 /// A backup is a file the person owns: no account, no server, no sign-in.
 ///
@@ -44,6 +45,7 @@ class RestoreReport {
     required this.periodReadings,
     required this.photos,
     required this.missingPhotos,
+    required this.autoTrackingRequested,
   });
 
   final int trips;
@@ -55,6 +57,7 @@ class RestoreReport {
   /// Photos the backup named but could not carry, because the file was
   /// already gone from the phone it was made on. Named, never silent.
   final List<String> missingPhotos;
+  final bool autoTrackingRequested;
 }
 
 class Backup {
@@ -82,7 +85,7 @@ class Backup {
 
   /// The version of the log inside the envelope. It travels with the file so
   /// a backup cannot be read as a log of a different shape.
-  static const int logSchemaVersion = 2;
+  static const int logSchemaVersion = 3;
 
   // ---------------------------------------------------------------- writing
 
@@ -91,8 +94,37 @@ class Backup {
   /// The photos are read from the phone here, so a photo that is already
   /// missing is named in [missingPhotos] instead of disappearing without a
   /// word.
-  static Future<String> encode(AppStore store, {DateTime? now}) async {
-    final data = store.data;
+  static Future<String> encode(
+    AppStore store, {
+    Iterable<DriveRecord> pendingDrives = const [],
+    DateTime? now,
+  }) async {
+    final current = store.data;
+    Vehicle? vehicle;
+    final defaultVehicleId = current.settings.defaultVehicleId;
+    if (defaultVehicleId != null) {
+      for (final candidate in current.vehicles) {
+        if (candidate.id == defaultVehicleId) {
+          vehicle = candidate;
+          break;
+        }
+      }
+    }
+    vehicle ??= current.vehicles.isEmpty ? null : current.vehicles.first;
+    final pendingTrips = vehicle == null
+        ? const <Trip>[]
+        : DriveIntake.tripsFromPending(
+            drives: pendingDrives,
+            existingTrips: current.trips,
+            vehicle: vehicle,
+          );
+    final data = AppData(
+      trips: [...current.trips, ...pendingTrips],
+      vehicles: current.vehicles,
+      categories: current.categories,
+      periodReadings: current.periodReadings,
+      settings: current.settings,
+    );
     final photos = <String, String>{};
     final missing = <String>[];
     for (final trip in data.trips) {
@@ -119,8 +151,12 @@ class Backup {
 
   /// Writes the backup beside the reports, under a name that says what it is
   /// and when it was made, and returns the file so it can be shared.
-  static Future<File> writeFile(AppStore store, {DateTime? now}) async {
-    final text = await encode(store, now: now);
+  static Future<File> writeFile(
+    AppStore store, {
+    Iterable<DriveRecord> pendingDrives = const [],
+    DateTime? now,
+  }) async {
+    final text = await encode(store, pendingDrives: pendingDrives, now: now);
     final dir = await getApplicationDocumentsDirectory();
     final folder = Directory(p.join(dir.path, 'backups'));
     await folder.create(recursive: true);
@@ -165,12 +201,18 @@ class Backup {
       throw BackupRefusal('backupNewer', detail: '$version');
     }
     if (version < 1) throw BackupRefusal('backupDamaged', detail: 'formatVersion');
-    if (_int(root['schemaVersion'], 'schemaVersion') != logSchemaVersion) {
-      throw BackupRefusal('backupNewer', detail: '${root['schemaVersion']}');
+    final schema = _int(root['schemaVersion'], 'schemaVersion');
+    if (schema > logSchemaVersion) {
+      throw BackupRefusal('backupNewer', detail: '$schema');
     }
+    if (schema < 2) throw BackupRefusal('backupDamaged', detail: 'schemaVersion');
 
     final exportedAt = _date(root['exportedAt'], 'exportedAt');
-    final data = _data(_object(root['data'], 'data'));
+    final dataObject = _object(root['data'], 'data');
+    if (_int(dataObject['schemaVersion'], 'data.schemaVersion') != schema) {
+      throw const BackupRefusal('backupDamaged', detail: 'schemaVersion');
+    }
+    final data = _data(dataObject);
 
     final photos = <String, String>{};
     final photoMap = _object(root['photos'] ?? const <String, dynamic>{}, 'photos');
@@ -235,6 +277,12 @@ class Backup {
     final store = controller.store;
 
     await store.snapshot('mileage_log.before-restore.json');
+    final autoTrackingRequested = backup.data.settings.autoTrackEnabled;
+
+    // A backup records the user's choice, not this phone's OS permission or
+    // Play services registration. Keep the switch off until this phone grants
+    // permissions and confirms a new transition subscription.
+    final restoredSettings = backup.data.settings.copyWith(autoTrackEnabled: false);
 
     // The photos go in before the log does. If writing one fails, the log on
     // the phone is still the one it was, and the leftover files are unused
@@ -266,7 +314,7 @@ class Backup {
       vehicles: backup.data.vehicles,
       categories: backup.data.categories,
       periodReadings: backup.data.periodReadings,
-      settings: backup.data.settings,
+      settings: restoredSettings,
     ));
 
     return RestoreReport(
@@ -276,6 +324,7 @@ class Backup {
       periodReadings: backup.data.periodReadings.length,
       photos: restoredPaths.length,
       missingPhotos: backup.missingPhotos,
+      autoTrackingRequested: autoTrackingRequested,
     );
   }
 
@@ -290,9 +339,11 @@ class Backup {
       'categories',
       'settings',
     }, 'data');
-    if (_int(j['schemaVersion'], 'schemaVersion') != logSchemaVersion) {
-      throw BackupRefusal('backupNewer', detail: '${j['schemaVersion']}');
+    final schema = _int(j['schemaVersion'], 'schemaVersion');
+    if (schema > logSchemaVersion) {
+      throw BackupRefusal('backupNewer', detail: '$schema');
     }
+    if (schema < 2) throw BackupRefusal('backupDamaged', detail: 'schemaVersion');
 
     final vehicles = [
       for (final (i, v) in _list(j['vehicles'], 'vehicles').indexed)
@@ -372,6 +423,7 @@ class Backup {
       'toAddress',
       'running',
       'autoRecorded',
+      'rejectedFixCount',
     }, where);
     final id = _string(j['id'], '$where.id');
     final purpose = _string(j['purpose'], '$where.purpose');
@@ -424,6 +476,9 @@ class Backup {
       toAddress: _string(j['toAddress'], '$where.toAddress'),
       running: _bool(j['running'], '$where.running'),
       autoRecorded: _bool(j['autoRecorded'], '$where.autoRecorded'),
+      rejectedFixCount: j['rejectedFixCount'] == null
+          ? 0
+          : _int(j['rejectedFixCount'], '$where.rejectedFixCount'),
     );
   }
 
