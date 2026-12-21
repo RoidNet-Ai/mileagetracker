@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mileagetracker/core/l10n/strings.dart';
 import 'package:mileagetracker/core/util/money.dart';
@@ -65,6 +66,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           locale: Locale(code),
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
           supportedLocales: const [
             Locale('en'),
             Locale('ar'),
