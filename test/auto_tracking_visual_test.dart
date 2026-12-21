@@ -8,10 +8,34 @@ import 'package:mileagetracker/data/models.dart';
 import 'package:mileagetracker/data/providers.dart';
 import 'package:mileagetracker/data/store.dart';
 
+Future<void> _loadFonts() async {
+  final fonts = {
+    'Noto Sans': [
+      'assets/fonts/noto/NotoSans-Regular.ttf',
+      'assets/fonts/noto/NotoSans-Bold.ttf',
+    ],
+    'Almarai': [
+      'assets/fonts/almarai/Almarai-Regular.ttf',
+      'assets/fonts/almarai/Almarai-Bold.ttf',
+    ],
+  };
+  final icons = FontLoader('MaterialIcons')
+    ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
+  await icons.load();
+  for (final entry in fonts.entries) {
+    final loader = FontLoader(entry.key);
+    for (final path in entry.value) {
+      loader.addFont(rootBundle.load(path));
+    }
+    await loader.load();
+  }
+}
+
 /// Renders the real trip list at phone width. This checks presentation only,
 /// not whether Android detects or records a drive.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(_loadFonts);
 
   late Directory dir;
   late AppController controller;
