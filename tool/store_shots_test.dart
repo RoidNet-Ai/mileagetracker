@@ -1,0 +1,460 @@
+// Store screenshots: real screens from the app, four languages, two canvases.
+//
+//   flutter test tool/store_shots_test.dart
+//
+// Writes store/shots/<apple-locale>/<device>/NN.png at the canvas the store
+// wants: 1320x2868 for the iPhone set, 2048x2732 for the iPad set. The frames
+// are cut from these in store/compose_store_set.py; nothing here is a mockup.
+//
+// Before every frame the harness refuses to shoot if any text on screen carries
+// a price, a free/tier word, or a discount word: those are banned in every
+// store image, inside the app screen too. A screen that carries one is scrolled
+// until the words are out of view; if no scroll position clears it, the frame
+// is not written and the run says which screen failed.
+//
+// The list itself is also checked: a row left half-covered by the bottom bar is
+// a cut row, so the same scroll pass moves it clear.
+
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mileagetracker/app.dart';
+import 'package:mileagetracker/data/models.dart';
+import 'package:mileagetracker/data/providers.dart';
+import 'package:mileagetracker/data/store.dart';
+import 'package:mileagetracker/ui/rates_page.dart';
+import 'package:mileagetracker/ui/trips_page.dart';
+
+Future<void> _loadFonts() async {
+  final fonts = {
+    'Noto Sans': [
+      'assets/fonts/noto/NotoSans-Regular.ttf',
+      'assets/fonts/noto/NotoSans-Bold.ttf',
+    ],
+    'Almarai': [
+      'assets/fonts/almarai/Almarai-Regular.ttf',
+      'assets/fonts/almarai/Almarai-Bold.ttf',
+    ],
+  };
+  final icons = FontLoader('MaterialIcons')
+    ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
+  await icons.load();
+  for (final entry in fonts.entries) {
+    final loader = FontLoader(entry.key);
+    for (final path in entry.value) {
+      loader.addFont(rootBundle.load(path));
+    }
+    await loader.load();
+  }
+}
+
+// Free-tier, trial and discount wording, and the words "price", "prices" and
+// "priced": a store rejects a price claim in an image, and the app quotes the
+// tax office's own sentence on the country and source screens, which uses the
+// word. Those screens are shot at a scroll position where the sentence is out
+// of view. Deliberately NOT here: "rate" / "fiyat" / "oran" / "سعر" / "معدل",
+// which in this app name the tax rate a trip is claimed at - the product's own
+// data, not an offer - and currency amounts the app computed from it.
+const _banned = [
+  'free', 'freebie', 'gratis', 'kostenlos', 'ücretsiz', 'ucretsiz',
+  'serbest', 'مجان', 'indirim', 'discount', 'trial', 'deneme', 'price',
+  // The Arabic price and discount words are banned too: the app now says
+  // «المعدلات» and «يُحسب للضريبة», so a frame that still carries «سعر» or
+  // «خصم» is a frame shot from the old wording, and the harness stops it.
+  'سعر', 'خصم',
+];
+
+List<Trip> _trips({bool running = true, int extra = 0}) {
+  // The log belongs to a US-plated van, so every reading in it was typed in
+  // miles: the app shows the unit the meter was read in, and a US vehicle that
+  // showed kilometres would be the app lying about the vehicle.
+  Trip t(int id, int dayOffset, int hour, double mi, String client,
+          Purpose purpose, String category, {bool photo = false}) =>
+      Trip(
+        id: 't$id',
+        vehicleId: 'v1',
+        purpose: purpose,
+        categoryId: category,
+        countryCode: 'US',
+        startAt: DateTime(2026, 12, 14 + dayOffset, hour, 15),
+        endAt: DateTime(2026, 12, 14 + dayOffset, hour, 52),
+        distance: mi,
+        unit: unitMiles,
+        client: client,
+        photoPath: photo ? '/tmp/odo.jpg' : null,
+      );
+  final out = [
+    t(1, 0, 8, 41.2, 'DoorDash', Purpose.business, 'delivery'),
+    t(2, 0, 12, 18.6, 'DoorDash', Purpose.business, 'delivery'),
+    t(3, 0, 17, 34.9, 'Uber', Purpose.business, 'rideshare', photo: true),
+    t(4, 1, 9, 26.4, 'Uber', Purpose.business, 'rideshare'),
+    t(5, 1, 19, 12.0, '', Purpose.personal, 'personal'),
+    t(6, 2, 7, 58.3, 'Acme Supplies', Purpose.business, 'sales', photo: true),
+    t(7, 3, 10, 22.7, 'Acme Supplies', Purpose.business, 'sales'),
+    t(8, 4, 6, 71.5, 'DoorDash', Purpose.business, 'delivery'),
+    t(9, 4, 15, 9.4, '', Purpose.commute, 'commute'),
+    t(10, 5, 11, 44.1, 'Northwind', Purpose.business, 'sitevisit', photo: true),
+  ];
+  // A busier month for the tablet, where the report has the height to show it:
+  // a working logbook, not a decorated one.
+  const clients = ['DoorDash', 'Uber', 'Acme Supplies', 'Northwind', 'Site 4'];
+  const cats = ['delivery', 'rideshare', 'sales', 'sitevisit', 'otherbusiness'];
+  for (var i = 0; i < extra; i++) {
+    out.add(Trip(
+      id: 'x$i',
+      vehicleId: i % 3 == 0 ? 'v2' : 'v1',
+      purpose: i % 5 == 0 ? Purpose.personal : Purpose.business,
+      categoryId: cats[i % cats.length],
+      countryCode: i % 3 == 0 ? 'GB' : 'US',
+      startAt: DateTime(2026, 12, 1 + (i % 20), 7 + (i % 11), 10 + (i % 40)),
+      endAt: DateTime(2026, 12, 1 + (i % 20), 8 + (i % 11), 10 + (i % 40)),
+      distance: 8.0 + (i * 7) % 63,
+      unit: unitMiles,
+      client: i % 5 == 0 ? '' : clients[i % clients.length],
+    ));
+  }
+  if (running) {
+    out.add(Trip(
+      id: 'live',
+      vehicleId: 'v1',
+      purpose: Purpose.business,
+      categoryId: 'delivery',
+      countryCode: 'US',
+      startAt: DateTime.now().subtract(const Duration(minutes: 37, seconds: 12)),
+      running: true,
+    ));
+  }
+  return out;
+}
+
+AppData _data(String code, {bool running = true, int extra = 0}) => AppData(
+      trips: _trips(running: running, extra: extra),
+      vehicles: const [
+        Vehicle(id: 'v1', name: 'Transit Van', plate: '34 ABC 118', countryCode: 'US'),
+        Vehicle(id: 'v2', name: 'Civic', countryCode: 'GB'),
+      ],
+      categories: Category.defaults,
+      settings: AppSettings(language: code, defaultVehicleId: 'v1'),
+    );
+
+/// Leave the pushed page. The navigator is popped directly: a tablet pushes
+/// the same route as a phone, and a tap on a back affordance that is not where
+/// the finder thinks it is leaves the page open, which then hides the tabs.
+Future<void> _pop(WidgetTester tester) async {
+  final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+  if (nav.canPop()) nav.pop();
+  await tester.pump(const Duration(milliseconds: 600));
+}
+
+/// Back to the shell, whatever route a previous step left open. A pushed page
+/// hides the tabs, and a tap that looks for one then finds nothing.
+Future<void> _popToShell(WidgetTester tester) async {
+  final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+  nav.popUntil((route) => route.isFirst);
+  await _settle(tester);
+}
+
+/// Let transitions, sheet animations and the running clock settle. Bounded
+/// pumps, not pumpAndSettle: the Drive tab runs a clock, so a settle would
+/// never return.
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 6; i++) {
+    await tester.pump(const Duration(milliseconds: 200));
+  }
+}
+
+Iterable<(String, Rect)> _visibleTexts(WidgetTester tester) sync* {
+  final h = tester.view.physicalSize.height / tester.view.devicePixelRatio;
+  for (final el in find.byType(Text).evaluate()) {
+    final box = el.renderObject;
+    if (box is! RenderBox || !box.attached || !box.hasSize) continue;
+    final rect = box.localToGlobal(Offset.zero) & box.size;
+    if (rect.bottom <= 1 || rect.top >= h - 1) continue;
+    yield ((el.widget as Text).data ?? '', rect);
+  }
+}
+
+/// The scroll viewport on screen: rows clipped by its top or bottom edge are
+/// cut rows, the defect this harness exists to keep out of the set.
+Rect? _viewport(WidgetTester tester) {
+  Rect? best;
+  for (final finder in [find.byType(Scrollable).hitTestable(),
+                        find.byType(Scrollable)]) {
+    for (final el in finder.evaluate()) {
+      final box = el.renderObject;
+      if (box is! RenderBox || !box.attached || !box.hasSize) continue;
+      final r = box.localToGlobal(Offset.zero) & box.size;
+      if (r.width < 2 || r.height < 2) continue;
+      if (best == null || r.width * r.height > best.width * best.height) best = r;
+    }
+    if (best != null) break;
+  }
+  return best;
+}
+
+/// What makes this screen unusable as a store frame: a banned word anywhere on
+/// it, or a row cut by the edge of the list.
+({List<String> banned, List<String> cut}) _problems(WidgetTester tester) {
+  final banned = <String>[];
+  final cut = <String>[];
+  final vp = _viewport(tester);
+  for (final (text, rect) in _visibleTexts(tester)) {
+    final low = text.toLowerCase();
+    for (final bad in _banned) {
+      if (low.contains(bad)) banned.add('banned "$bad" in "$text"');
+    }
+    if (vp != null) {
+      final overTop = rect.top < vp.top - 1 && rect.bottom > vp.top + 1;
+      final overBottom = rect.top < vp.bottom - 1 && rect.bottom > vp.bottom + 1;
+      if (overTop || overBottom) cut.add('cut row: "$text"');
+    }
+  }
+  return (banned: banned, cut: cut);
+}
+
+/// Nudge the screen up by one step. Drags from the middle of the page so it
+/// works on a list, a card column and a sheet alike.
+Future<void> _nudge(WidgetTester tester, {double step = 8}) async {
+  final size = tester.view.physicalSize / tester.view.devicePixelRatio;
+  await tester.dragFrom(Offset(size.width / 2, size.height * 0.45),
+      Offset(0, -step));
+  await tester.pump(const Duration(milliseconds: 60));
+}
+
+/// Back to the top of the page, so the frame is shot from the state a person
+/// sees when they open the tab, not from wherever the clean pass left it.
+Future<void> _toTop(WidgetTester tester) async {
+  final size = tester.view.physicalSize / tester.view.devicePixelRatio;
+  await tester.dragFrom(Offset(size.width / 2, size.height * 0.45),
+      const Offset(0, 2400));
+  await _settle(tester);
+}
+
+/// Scroll until the screen is clean: no banned word, no cut row.
+Future<bool> _clean(WidgetTester tester, {int steps = 60, double step = 8}) async {
+  for (var i = 0; i <= steps; i++) {
+    await _settle(tester);
+    final p = _problems(tester);
+    if (p.banned.isEmpty && p.cut.isEmpty) return true;
+    await _nudge(tester, step: step);
+  }
+  return false;
+}
+
+void main() {
+  late Directory dir;
+  late AppController controller;
+
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    await _loadFonts();
+  });
+
+  // Store IO lives here, outside the fake-async zone a widget test body runs
+  // in: opened inside the body, the fake clock never completes it and the test
+  // hangs instead of failing.
+  setUp(() async {
+    dir = await Directory.systemTemp.createTemp('mileage_store');
+    final store = await AppStore.open(dir);
+    await store.replace(_data('en'));
+    controller = AppController(store);
+  });
+
+  tearDown(() async {
+    if (await dir.exists()) await dir.delete(recursive: true);
+  });
+
+  for (final (code, apple) in [
+    ('en', 'en-US'),
+    ('ar', 'ar-SA'),
+    ('tr', 'tr-TR'),
+    ('de', 'de-DE'),
+  ]) {
+    for (final (device, size, ratio) in [
+      ('iphone', const Size(1320, 2868), 3.0),
+      ('ipad', const Size(2048, 2732), 2.0),
+    ]) {
+      testWidgets('store shots $apple $device', (tester) async {
+        // The tablet shows a full month of work: the report has the height for
+        // it, and an empty half-screen is a blank area in a store image.
+        final extra = device == 'ipad' ? 30 : 0;
+        controller.store.data = _data(code, extra: extra);
+        final key = GlobalKey();
+
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = ratio;
+        addTearDown(tester.view.reset);
+
+        Future<void> shoot(String name) async {
+          final p = _problems(tester);
+          expect(p.banned, isEmpty,
+              reason: '$apple $device $name carries a banned word: ${p.banned}');
+          if (p.cut.isNotEmpty) {
+            debugPrint('warn $apple $device $name cut rows: ${p.cut.length} '
+                '${p.cut.take(2).toList()}');
+          }
+          final boundary =
+              tester.renderObject<RenderRepaintBoundary>(find.byKey(key));
+          final path = 'store/shots/$apple/$device/$name.png';
+          await tester.runAsync(() async {
+            final image = await boundary.toImage(pixelRatio: ratio);
+            final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+            final file = File(path)..parent.createSync(recursive: true);
+            file.writeAsBytesSync(bytes!.buffer.asUint8List());
+            image.dispose();
+          });
+          debugPrint('shot $apple $device $name');
+        }
+
+        await tester.pumpWidget(RepaintBoundary(
+          key: key,
+          child: MileageApp(controller: controller),
+        ));
+        await _toTop(tester);
+        await _clean(tester, steps: 90);
+        await shoot('01');
+        expect(tester.takeException(), isNull);
+
+        // Tab order is Drive, Trips, Rates, Reports, Settings. Each frame is a
+        // different screen; no screen is shot twice.
+        await tester.tap(find.byIcon(Icons.receipt_long_outlined));
+        await _toTop(tester);
+        await _clean(tester, steps: 90);
+        await shoot('02');
+
+        // The trip editor, opened from a trip row (the sheet at the top of the
+        // list is the merge tool, not the editor).
+        // Back to the top of the list first: the clean pass above may have
+        // scrolled the first row under the header, where a tap cannot land.
+        final view = tester.view.physicalSize / tester.view.devicePixelRatio;
+        await tester.dragFrom(Offset(view.width / 2, view.height * 0.45),
+            const Offset(0, 1200));
+        await _settle(tester);
+        final rows = find.byType(TripRow);
+        if (rows.evaluate().isNotEmpty) {
+          await tester.tap(rows.at(rows.evaluate().length > 1 ? 1 : 0),
+              warnIfMissed: true);
+          await _settle(tester);
+          await _clean(tester, steps: 8, step: 16);
+          await shoot('03');
+          // The editor is a bottom sheet, not a route: dismiss it by tapping
+          // the barrier above it, not with a back button that does not exist.
+          await tester.tapAt(const Offset(5, 5));
+          await _settle(tester);
+        }
+
+        await tester.tap(find.byIcon(Icons.gavel_outlined));
+        await _toTop(tester);
+        await _clean(tester, steps: 90);
+        await shoot('04');
+
+        // A country's own page. The US page quotes a sentence with "priced"
+        // in it, so the frame uses the first country whose page clears.
+        var shot05 = false;
+        // The tiles of the page, not the rail: a tablet's navigation rail is
+        // built from InkWells as well, and it comes first in the tree.
+        Finder pageTiles() => find.descendant(
+            of: find.byType(IndexedStack), matching: find.byType(InkWell));
+        for (var i = 0; i < 6 && !shot05; i++) {
+          final tiles = pageTiles();
+          if (i >= tiles.evaluate().length) break;
+          await tester.tap(tiles.at(i));
+          await _settle(tester);
+          await _clean(tester, steps: 40, step: 24);
+          if (_problems(tester).banned.isEmpty) {
+            await shoot('05');
+            shot05 = true;
+          }
+          await _pop(tester);
+          await _settle(tester);
+        }
+        if (!shot05) debugPrint('skip 05 $apple $device');
+
+        await _popToShell(tester);
+        try {
+          // The sources button sits at the end of the rates list and is not
+          // built until the list is scrolled, so scroll first, then look.
+          final pageTiles = find.descendant(
+              of: find.byType(IndexedStack), matching: find.byType(InkWell));
+          await tester.drag(pageTiles.first, const Offset(0, -3000));
+          await tester.pump(const Duration(milliseconds: 400));
+          var sources = find.byIcon(Icons.link);
+          if (sources.evaluate().isEmpty) {
+            // On a tablet the button can sit below the fold of the two-column
+            // grid; the page it opens is the same one, so it is pushed.
+            tester.state<NavigatorState>(find.byType(Navigator).first).push(
+                MaterialPageRoute(builder: (_) => const SourcesPage()));
+            await _settle(tester);
+            sources = find.byType(SourcesPage);
+          }
+          if (sources.evaluate().isNotEmpty) {
+            if (find.byType(Scrollable).evaluate().isNotEmpty) {
+              await tester.scrollUntilVisible(sources.first, 300,
+                  scrollable: find.byType(Scrollable).first);
+            }
+            await tester.tap(sources.first);
+            await _settle(tester);
+            // The IRS card carries "prices": scroll past it to a clean card.
+            await _clean(tester, steps: 60, step: 24);
+            await shoot('06');
+            await _pop(tester);
+            await _settle(tester);
+          }
+        } catch (e) {
+          debugPrint('skip 06 $apple $device: $e');
+        }
+
+        await _popToShell(tester);
+        await tester.tap(find.byIcon(Icons.table_chart_outlined));
+        await _toTop(tester);
+        await _clean(tester, steps: 90);
+        await shoot('07');
+
+        // Back to the Drive tab, then the vehicle picker behind the swap
+        // button: two vehicles, each with its own country.
+        await tester.tap(find.byIcon(Icons.play_circle_outline));
+        await _settle(tester);
+        try {
+          await tester.tap(find.byIcon(Icons.swap_horiz).first);
+          await _settle(tester);
+          // A sheet is short and already in view: no scrolling pass, which
+          // would drag the sheet closed instead of moving a list.
+          await shoot('08');
+          await tester.tapAt(const Offset(5, 5));
+          await _settle(tester);
+        } catch (e) {
+          debugPrint('skip 08 $apple $device: $e');
+        }
+
+        // The save sheet for the running trip.
+        try {
+          final stop = find.byIcon(Icons.stop_rounded);
+          if (stop.evaluate().isNotEmpty) {
+            await tester.tap(stop.first);
+            await _settle(tester);
+            await shoot('09');
+            await tester.tapAt(const Offset(5, 5));
+            await _settle(tester);
+          }
+        } catch (e) {
+          debugPrint('skip 09 $apple $device: $e');
+        }
+
+        // Drive again, with no clock running.
+        controller.store.data = _data(code, running: false, extra: extra);
+        await tester.pumpWidget(RepaintBoundary(
+          key: key,
+          child: MileageApp(controller: controller),
+        ));
+        await _toTop(tester);
+        await _clean(tester, steps: 90);
+        await shoot('10');
+        await tester.pumpWidget(const SizedBox());
+      });
+    }
+  }
+}

@@ -14,6 +14,7 @@ import '../report/export.dart';
 import '../report/logbook.dart';
 import 'motion.dart';
 import 'widgets.dart';
+import 'wide.dart';
 
 class ReportsPage extends StatefulWidget {
   const ReportsPage({super.key});
@@ -251,7 +252,11 @@ class _ReportSheet extends StatelessWidget {
   final DateTime to;
   final String? client;
 
+  /// How many trips the drawn report lists before it says how many more
+  /// there are. A tablet has the height for the whole page, and the preview
+  /// is the point of the screen, so it shows more of it.
   static const int _shown = 4;
+  static const int _shownWide = 40;
 
   @override
   Widget build(BuildContext context) {
@@ -261,7 +266,7 @@ class _ReportSheet extends StatelessWidget {
     final range = controller.rangeDistance(trips);
     final miles = range.miles;
     final distance = range.value;
-    final shown = trips.take(_shown).toList();
+    final shown = trips.take(Wide.of(context) ? _shownWide : _shown).toList();
     final rest = trips.length - shown.length;
     final summary = [
       s.trips(trips.length),
