@@ -69,6 +69,21 @@ close_ad() {
   done
   echo "close_ad: could not confirm return to app"; return 1
 }
+
+tap_search() {
+  # Scroll-search for a label that may sit anywhere in a long list.
+  local needle="$1" i
+  for i in 1 2 3 4 5 6; do
+    if tap_text "$needle"; then return 0; fi
+    scroll_down
+  done
+  for i in 1 2 3 4 5 6 7 8; do scroll_up; done
+  for i in 1 2 3 4 5 6; do
+    if tap_text "$needle"; then return 0; fi
+    scroll_down
+  done
+  echo "tap_search failed: $needle"; return 1
+}
 scroll_down() { adb shell input swipe $((W/2)) $((H*75/100)) $((W/2)) $((H*30/100)) 400; sleep 2; }
 scroll_up() { adb shell input swipe $((W/2)) $((H*30/100)) $((W/2)) $((H*80/100)) 400; sleep 2; }
 
@@ -143,7 +158,7 @@ shot 14_after_rewarded; dump 14
 # Paywall from settings unlock row, close -> discount, close -> back
 for i in 1 2 3; do scroll_down; done
 shot 15_settings_unlock_row; dump 15
-tap_text "Unlock the whole log" || true; sleep 6
+tap_search "Unlock the whole log" || true; sleep 6
 shot 16_paywall; dump 16
 adb shell input keyevent KEYCODE_BACK; sleep 5
 shot 17_discount_offer; dump 17
@@ -151,18 +166,18 @@ adb shell input keyevent KEYCODE_BACK; sleep 4
 shot 18_after_discount_close; dump 18
 
 # Contact EN (email first) at settings bottom
-for i in 1 2 3; do scroll_down; done
+for i in 1 2 3 4 5 6; do scroll_down; done
 shot 19_settings_contact_en; dump 19
 
 # Arabic UI + Latin digits + WhatsApp contact
 for i in 1 2 3 4; do scroll_up; done
-tap_text "العربية" || true; sleep 5
+tap_search "العربية" || true; sleep 5
 shot 20_home_arabic; dump 20
-tap_text "الإعدادات" || true; sleep 4
-for i in 1 2 3 4; do scroll_down; done
+tap_text "الإعدادات" || adb shell input tap 108 2253; sleep 4; sleep 4
+for i in 1 2 3 4 5 6; do scroll_down; done
 shot 21_settings_contact_ar; dump 21
 for i in 1 2 3 4; do scroll_up; done
-tap_text "English" || true; sleep 5
+tap_search "English" || true; sleep 5
 shot 22_home_english_again; dump 22
 
 PID=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r' || true)
