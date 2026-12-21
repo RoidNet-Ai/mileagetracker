@@ -515,7 +515,7 @@ class Strings {
       'today': 'اليوم',
       'yesterday': 'أمس',
       'unclassified': 'غير مصنّفة',
-      'ratesTitle': 'أسعار المسافات',
+      'ratesTitle': 'معدلات المسافات',
       'ratesKicker': 'حسب الدولة',
       'authority': 'الجهة الضريبية',
       'inForce': 'ساري',
