@@ -26,9 +26,9 @@ on:
         required: false
         default: '1.0.0'
       build_number:
-        description: 'CFBundleVersion (build number; pubspec is 1.0.0+3)'
+        description: 'CFBundleVersion (build number; pubspec is 1.0.0+4)'
         required: false
-        default: '3'
+        default: '4'
       upload:
         description: 'Upload to ASC/TestFlight after building (false: build + verify only)'
         type: boolean
