@@ -1,0 +1,117 @@
+name: Send release APK to Telegram
+# Builds the release APK (arm64, real RevenueCat define; release-signed
+# when the signing secrets exist, otherwise the gradle debug fallback for
+# the owner's test install) and sends it to the Telegram group with the
+# version and what changed. Does not upload to any store.
+on:
+  workflow_dispatch:
+    inputs:
+      caption:
+        description: 'Caption after the version (what changed)'
+        required: false
+        default: ''
+      source_run_id:
+        description: 'Release-emulator run id whose proven APK artifact to send as-is'
+        required: false
+        default: ''
+permissions:
+  contents: read
+  actions: read
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Telegram secrets must be present
+        env:
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+          TELEGRAM_SESSION: ${{ secrets.TELEGRAM_SESSION }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          missing=""
+          [ -n "$TELEGRAM_API_ID" ] || missing="$missing TELEGRAM_API_ID"
+          [ -n "$TELEGRAM_API_HASH" ] || missing="$missing TELEGRAM_API_HASH"
+          [ -n "$TELEGRAM_SESSION" ] || missing="$missing TELEGRAM_SESSION"
+          [ -n "$TELEGRAM_CHAT_ID" ] || missing="$missing TELEGRAM_CHAT_ID"
+          if [ -n "$missing" ]; then
+            echo "::error::Telegram secrets missing:$missing"
+            exit 1
+          fi
+          echo "telegram secrets present"
+      - uses: actions/setup-java@v4
+        if: inputs.source_run_id == ''
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        if: inputs.source_run_id == ''
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+        if: inputs.source_run_id == ''
+      - name: Signing secrets when present
+        if: inputs.source_run_id == ''
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 || secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || secrets.KEYSTORE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || secrets.KEYSTORE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.KEYSTORE_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload-keystore.jks"
+            {
+              echo "storePassword=$STORE_PASSWORD"
+              echo "keyPassword=$KEY_PASSWORD"
+              echo "keyAlias=$KEY_ALIAS"
+              echo "storeFile=$RUNNER_TEMP/upload-keystore.jks"
+            } > android/key.properties
+            echo "release signing configured"
+          else
+            echo "no signing secrets: test APK will use the debug fallback"
+          fi
+      - name: Build release APK
+        if: inputs.source_run_id == ''
+        env:
+          RC_ANDROID_KEY: ${{ secrets.RC_ANDROID_KEY }}
+        run: |
+          echo "RC key present: $([ -n "$RC_ANDROID_KEY" ] && echo yes || echo NO)"
+          flutter build apk --release --target-platform android-arm64 \
+            --dart-define=RC_ANDROID_KEY="$RC_ANDROID_KEY"
+          ls -la build/app/outputs/flutter-apk/
+          grep '^version:' pubspec.yaml
+      - name: Download the emulator-proven APK artifact
+        if: inputs.source_run_id != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: mileagetracker-apk
+          run-id: ${{ inputs.source_run_id }}
+          github-token: ${{ github.token }}
+          path: proven-apk
+      - name: Place the proven APK where the sender expects it
+        if: inputs.source_run_id != ''
+        run: |
+          mkdir -p build/app/outputs/flutter-apk
+          cp proven-apk/app-release.apk build/app/outputs/flutter-apk/app-release.apk
+          sha256sum build/app/outputs/flutter-apk/app-release.apk
+          grep '^version:' pubspec.yaml
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: Send APK to Telegram
+        env:
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+          TELEGRAM_SESSION: ${{ secrets.TELEGRAM_SESSION }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          CAPTION: ${{ inputs.caption }}
+        run: |
+          pip install --quiet telethon
+          VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}')
+          python .github/scripts/send_to_telegram.py \
+            "build/app/outputs/flutter-apk/app-release.apk" \
+            "🚀 mileagetracker $VERSION — $CAPTION"
+          echo "TELEGRAM_SENT mileagetracker $VERSION"
+
