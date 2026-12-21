@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/ads/rewarded_ad.dart';
 import '../core/billing.dart';
@@ -182,6 +183,8 @@ class SettingsPage extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(height: 12),
+        const _ContactCard(),
         const SizedBox(height: 12),
         Text(
           '${AppConfig.appNameEn} · ${AppConfig.packageName}',
@@ -628,6 +631,74 @@ class _RewardedCardState extends State<_RewardedCard> {
             const SizedBox(height: 8),
             Text(_message!),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+
+/// Contact by market, rate, privacy and terms. Arabic UI: WhatsApp first
+/// with the development message. Other languages: support email first,
+/// WhatsApp secondary with an app-support message. The number itself is
+/// never shown as text.
+class _ContactCard extends StatelessWidget {
+  const _ContactCard();
+
+  Future<void> _open(String url) async {
+    final uri = Uri.parse(url);
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Strings.of(context);
+    final arabic = s.code == 'ar';
+    final whatsapp = ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: const Icon(Icons.chat_outlined),
+      title: Text(s.t('contactWhatsapp')),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => _open(AppConfig.getWhatsappUrl(s.code)),
+    );
+    final email = ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: const Icon(Icons.mail_outline),
+      title: Text(s.t('contactEmail')),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => _open(AppConfig.supportEmailUrl),
+    );
+    return SectionCard(
+      title: s.t('contactTitle'),
+      child: Column(
+        children: [
+          if (arabic) whatsapp else email,
+          if (!arabic) whatsapp,
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.star_outline),
+            title: Text(s.t('rateApp')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _open(
+              Theme.of(context).platform == TargetPlatform.iOS
+                  ? AppConfig.appStoreUrl
+                  : AppConfig.playStoreUrl,
+            ),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.privacy_tip_outlined),
+            title: Text(s.t('privacyPolicy')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _open(AppConfig.privacyPolicyUrl),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.description_outlined),
+            title: Text(s.t('termsOfUse')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _open(AppConfig.termsOfUseUrl),
+          ),
         ],
       ),
     );
