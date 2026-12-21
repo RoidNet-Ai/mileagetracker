@@ -9,15 +9,29 @@ import 'motion.dart';
 /// The one thing this app sells, shown only when it is worth something to the
 /// person reading it. No countdown, no dark pattern: the free plan is named
 /// first and keeps everything the tax record needs.
-Future<void> openPaywall(BuildContext context) => showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => const PaywallSheet(),
-    );
+/// First paywall; closing it without buying immediately shows the real
+/// discount offer, and closing that goes back to the app.
+Future<void> openPaywall(BuildContext context) async {
+  final bought = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => const PaywallSheet(),
+  );
+  if (bought == true || !context.mounted || Billing.isPro.value) return;
+  await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => const PaywallSheet(offer: true),
+  );
+}
 
 class PaywallSheet extends StatefulWidget {
-  const PaywallSheet({super.key});
+  const PaywallSheet({super.key, this.offer = false});
+
+  /// True for the discount sheet shown after the first paywall closes.
+  final bool offer;
 
   @override
   State<PaywallSheet> createState() => _PaywallSheetState();
@@ -51,7 +65,7 @@ class _PaywallSheetState extends State<PaywallSheet> {
       _busy = false;
       _failed = !ok;
     });
-    if (ok && mounted) Navigator.of(context).pop();
+    if (ok && mounted) Navigator.of(context).pop(true);
   }
 
   Future<void> _restore() async {
@@ -65,7 +79,7 @@ class _PaywallSheetState extends State<PaywallSheet> {
       _busy = false;
       _failed = !ok;
     });
-    if (ok && mounted) Navigator.of(context).pop();
+    if (ok && mounted) Navigator.of(context).pop(true);
   }
 
   @override
@@ -86,9 +100,11 @@ class _PaywallSheetState extends State<PaywallSheet> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(s.t('unlockTitle'), style: theme.textTheme.titleLarge),
+              Text(s.t(widget.offer ? 'unlockOfferTitle' : 'unlockTitle'),
+                  style: theme.textTheme.titleLarge),
               const SizedBox(height: 8),
-              Text(s.t('unlockBody'), style: theme.textTheme.bodyMedium),
+              Text(s.t(widget.offer ? 'unlockOfferBody' : 'unlockBody'),
+                  style: theme.textTheme.bodyMedium),
               const SizedBox(height: 16),
               for (final key in const [
                 'unlockNoAds',
@@ -113,7 +129,9 @@ class _PaywallSheetState extends State<PaywallSheet> {
                   style: theme.textTheme.bodySmall,
                 )
               else
-                for (final package in _packages)
+                for (final package in _packages.where((p) =>
+                    p.storeProduct.identifier.contains('offer') ==
+                    widget.offer))
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: Pressable(
