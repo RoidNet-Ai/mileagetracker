@@ -74,7 +74,7 @@ AGE_ENUM_NONE = (
     "violenceCartoonOrFantasy", "violenceRealistic",
     "violenceRealisticProlongedGraphicOrSadistic", "gunsOrOtherWeapons")
 AGE_BOOL_FALSE = (
-    "gambling", "gamblingAndContests", "unrestrictedWebAccess", "lootBox",
+    "gambling", "unrestrictedWebAccess", "lootBox",
     "userGeneratedContent", "messagingAndChat", "ageAssurance",
     "parentalControls", "socialMedia", "socialMediaAgeRestricted",
     "datingAndRelationships", "sharedLocation", "healthOrWellnessTopics")
@@ -361,14 +361,16 @@ def fix(c, st):
         want.update({k: False for k in AGE_BOOL_FALSE})
         want["advertising"] = True
         diff = {k: v for k, v in want.items()
-                if k in cur and cur.get(k) != v}
-        missing = {k: v for k, v in want.items() if cur.get(k) is None}
+                if k in cur and cur.get(k) not in (None, v)}
+        missing = {k: v for k, v in want.items()
+                   if k in cur and cur.get(k) is None}
         send = dict(missing)
         send.update(diff)
         # keep any other live non-null answers Apple already holds
         for k, v in cur.items():
             if k not in send and v is not None and k not in (
                     "ageRatingOverride", "ageRatingOverrideV2",
+                    "koreaAgeRatingOverride", "gracRatingClassificationNumber",
                     "developerAgeRatingInfoUrl", "kidsAgeBand"):
                 send[k] = v
         if diff or missing:
