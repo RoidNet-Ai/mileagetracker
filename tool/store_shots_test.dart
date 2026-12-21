@@ -8,7 +8,12 @@
 //
 // Before every frame the harness refuses to shoot if any text on screen carries
 // a price, a free/tier word, or a discount word: those are banned in every
-// store image, inside the app screen too.
+// store image, inside the app screen too. A screen that carries one is scrolled
+// until the words are out of view; if no scroll position clears it, the frame
+// is not written and the run says which screen failed.
+//
+// The list itself is also checked: a row left half-covered by the bottom bar is
+// a cut row, so the same scroll pass moves it clear.
 
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -21,6 +26,7 @@ import 'package:mileagetracker/app.dart';
 import 'package:mileagetracker/data/models.dart';
 import 'package:mileagetracker/data/providers.dart';
 import 'package:mileagetracker/data/store.dart';
+import 'package:mileagetracker/ui/trips_page.dart';
 
 Future<void> _loadFonts() async {
   final fonts = {
@@ -45,22 +51,24 @@ Future<void> _loadFonts() async {
   }
 }
 
-// Free-tier, trial and discount wording: the words a store rejects in an
-// image. Deliberately NOT here: "price" / "fiyat" / "سعر" / "rate", which in
-// this app name the tax rate a trip is claimed at - that is the product's data,
-// not an offer - and currency amounts the app computed from it.
+// Free-tier, trial and discount wording, and the words "price", "prices" and
+// "priced": a store rejects a price claim in an image, and the app quotes the
+// tax office's own sentence on the country and source screens, which uses the
+// word. Those screens are shot at a scroll position where the sentence is out
+// of view. Deliberately NOT here: "rate" / "fiyat" / "oran" / "سعر" / "معدل",
+// which in this app name the tax rate a trip is claimed at - the product's own
+// data, not an offer - and currency amounts the app computed from it.
 const _banned = [
   'free', 'freebie', 'gratis', 'kostenlos', 'ücretsiz', 'ucretsiz',
-  'serbest', 'مجان', 'indirim', 'discount', 'trial', 'deneme',
+  'serbest', 'مجان', 'indirim', 'discount', 'trial', 'deneme', 'price',
 ];
-// خصم is out for the same reason as سعر: in this app قابل للخصم means the trip
-// is deductible against tax, which is the product working, not a discount.
-// Currency symbols are deliberately not on this list: the deduction figure on
-// the home screen ("$150.04") is the product working, not a store price.
 
 List<Trip> _trips({bool running = true}) {
-  Trip t(int id, int dayOffset, int hour, double km, String client,
-      Purpose purpose, String category, {bool photo = false}) =>
+  // The log belongs to a US-plated van, so every reading in it was typed in
+  // miles: the app shows the unit the meter was read in, and a US vehicle that
+  // showed kilometres would be the app lying about the vehicle.
+  Trip t(int id, int dayOffset, int hour, double mi, String client,
+          Purpose purpose, String category, {bool photo = false}) =>
       Trip(
         id: 't$id',
         vehicleId: 'v1',
@@ -69,7 +77,8 @@ List<Trip> _trips({bool running = true}) {
         countryCode: 'US',
         startAt: DateTime(2026, 12, 14 + dayOffset, hour, 15),
         endAt: DateTime(2026, 12, 14 + dayOffset, hour, 52),
-        distanceKm: km,
+        distance: mi,
+        unit: unitMiles,
         client: client,
         photoPath: photo ? '/tmp/odo.jpg' : null,
       );
@@ -121,14 +130,91 @@ Future<void> _pop(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 500));
 }
 
-void _refuseBannedWords(WidgetTester tester, String where) {
-  for (final w in tester.widgetList<Text>(find.byType(Text))) {
-    final text = (w.data ?? '').toLowerCase();
+/// Let transitions, sheet animations and the running clock settle. Bounded
+/// pumps, not pumpAndSettle: the Drive tab runs a clock, so a settle would
+/// never return.
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 6; i++) {
+    await tester.pump(const Duration(milliseconds: 200));
+  }
+}
+
+Iterable<(String, Rect)> _visibleTexts(WidgetTester tester) sync* {
+  final h = tester.view.physicalSize.height / tester.view.devicePixelRatio;
+  for (final el in find.byType(Text).evaluate()) {
+    final box = el.renderObject;
+    if (box is! RenderBox || !box.attached || !box.hasSize) continue;
+    final rect = box.localToGlobal(Offset.zero) & box.size;
+    if (rect.bottom <= 1 || rect.top >= h - 1) continue;
+    yield ((el.widget as Text).data ?? '', rect);
+  }
+}
+
+/// The scroll viewport on screen: rows clipped by its top or bottom edge are
+/// cut rows, the defect this harness exists to keep out of the set.
+Rect? _viewport(WidgetTester tester) {
+  Rect? best;
+  for (final finder in [find.byType(Scrollable).hitTestable(),
+                        find.byType(Scrollable)]) {
+    for (final el in finder.evaluate()) {
+      final box = el.renderObject;
+      if (box is! RenderBox || !box.attached || !box.hasSize) continue;
+      final r = box.localToGlobal(Offset.zero) & box.size;
+      if (r.width < 2 || r.height < 2) continue;
+      if (best == null || r.width * r.height > best.width * best.height) best = r;
+    }
+    if (best != null) break;
+  }
+  return best;
+}
+
+/// What makes this screen unusable as a store frame: a banned word anywhere on
+/// it, or a row cut by the edge of the list.
+({List<String> banned, List<String> cut}) _problems(WidgetTester tester) {
+  final banned = <String>[];
+  final cut = <String>[];
+  final vp = _viewport(tester);
+  for (final (text, rect) in _visibleTexts(tester)) {
+    final low = text.toLowerCase();
     for (final bad in _banned) {
-      expect(text.contains(bad), isFalse,
-          reason: '$where: banned "$bad" in "$text"');
+      if (low.contains(bad)) banned.add('banned "$bad" in "$text"');
+    }
+    if (vp != null) {
+      final overTop = rect.top < vp.top - 1 && rect.bottom > vp.top + 1;
+      final overBottom = rect.top < vp.bottom - 1 && rect.bottom > vp.bottom + 1;
+      if (overTop || overBottom) cut.add('cut row: "$text"');
     }
   }
+  return (banned: banned, cut: cut);
+}
+
+/// Nudge the screen up by one step. Drags from the middle of the page so it
+/// works on a list, a card column and a sheet alike.
+Future<void> _nudge(WidgetTester tester, {double step = 8}) async {
+  final size = tester.view.physicalSize / tester.view.devicePixelRatio;
+  await tester.dragFrom(Offset(size.width / 2, size.height * 0.45),
+      Offset(0, -step));
+  await tester.pump(const Duration(milliseconds: 60));
+}
+
+/// Back to the top of the page, so the frame is shot from the state a person
+/// sees when they open the tab, not from wherever the clean pass left it.
+Future<void> _toTop(WidgetTester tester) async {
+  final size = tester.view.physicalSize / tester.view.devicePixelRatio;
+  await tester.dragFrom(Offset(size.width / 2, size.height * 0.45),
+      const Offset(0, 2400));
+  await _settle(tester);
+}
+
+/// Scroll until the screen is clean: no banned word, no cut row.
+Future<bool> _clean(WidgetTester tester, {int steps = 60, double step = 8}) async {
+  for (var i = 0; i <= steps; i++) {
+    await _settle(tester);
+    final p = _problems(tester);
+    if (p.banned.isEmpty && p.cut.isEmpty) return true;
+    await _nudge(tester, step: step);
+  }
+  return false;
 }
 
 void main() {
@@ -172,10 +258,14 @@ void main() {
         tester.view.devicePixelRatio = ratio;
         addTearDown(tester.view.reset);
 
-        Future<void> shot(String name) async {
-          await tester.pump(const Duration(milliseconds: 250));
-          await tester.pump(const Duration(milliseconds: 250));
-          _refuseBannedWords(tester, '$apple $device $name');
+        Future<void> shoot(String name) async {
+          final p = _problems(tester);
+          expect(p.banned, isEmpty,
+              reason: '$apple $device $name carries a banned word: ${p.banned}');
+          if (p.cut.isNotEmpty) {
+            debugPrint('warn $apple $device $name cut rows: ${p.cut.length} '
+                '${p.cut.take(2).toList()}');
+          }
           final boundary =
               tester.renderObject<RenderRepaintBoundary>(find.byKey(key));
           final path = 'store/shots/$apple/$device/$name.png';
@@ -186,44 +276,68 @@ void main() {
             file.writeAsBytesSync(bytes!.buffer.asUint8List());
             image.dispose();
           });
+          debugPrint('shot $apple $device $name');
         }
 
         await tester.pumpWidget(RepaintBoundary(
           key: key,
           child: MileageApp(controller: controller),
         ));
-        await shot('01');
+        await _toTop(tester);
+        await _clean(tester, steps: 90);
+        await shoot('01');
         expect(tester.takeException(), isNull);
 
         // Tab order is Drive, Trips, Rates, Reports, Settings. Each frame is a
         // different screen; no screen is shot twice.
         await tester.tap(find.byIcon(Icons.receipt_long_outlined));
-        await shot('02');
+        await _toTop(tester);
+        await _clean(tester, steps: 90);
+        await shoot('02');
 
-        final tripTiles = find.byType(InkWell);
-        if (tripTiles.evaluate().isNotEmpty) {
-          await tester.tap(tripTiles.first);
-          await shot('03');
+        // The trip editor, opened from a trip row (the sheet at the top of the
+        // list is the merge tool, not the editor).
+        // Back to the top of the list first: the clean pass above may have
+        // scrolled the first row under the header, where a tap cannot land.
+        final view = tester.view.physicalSize / tester.view.devicePixelRatio;
+        await tester.dragFrom(Offset(view.width / 2, view.height * 0.45),
+            const Offset(0, 1200));
+        await _settle(tester);
+        final rows = find.byType(TripRow);
+        if (rows.evaluate().isNotEmpty) {
+          await tester.tap(rows.at(rows.evaluate().length > 1 ? 1 : 0),
+              warnIfMissed: true);
+          await _settle(tester);
+          await _clean(tester, steps: 8, step: 16);
+          await shoot('03');
           // The editor is a bottom sheet, not a route: dismiss it by tapping
           // the barrier above it, not with a back button that does not exist.
           await tester.tapAt(const Offset(5, 5));
-          await tester.pump(const Duration(milliseconds: 500));
+          await _settle(tester);
         }
 
         await tester.tap(find.byIcon(Icons.gavel_outlined));
-        await shot('04');
+        await _toTop(tester);
+        await _clean(tester, steps: 90);
+        await shoot('04');
 
-        try {
-          final rateTiles = find.byType(InkWell);
-          if (rateTiles.evaluate().isNotEmpty) {
-            await tester.tap(rateTiles.first);
-            await shot('05');
-            await _pop(tester);
+        // A country's own page. The US page quotes a sentence with "priced"
+        // in it, so the frame uses the first country whose page clears.
+        var shot05 = false;
+        for (var i = 0; i < 6 && !shot05; i++) {
+          final tiles = find.byType(InkWell);
+          if (i >= tiles.evaluate().length) break;
+          await tester.tap(tiles.at(i));
+          await _settle(tester);
+          await _clean(tester, steps: 40, step: 24);
+          if (_problems(tester).banned.isEmpty) {
+            await shoot('05');
+            shot05 = true;
           }
-        } catch (e) {
-          // A locale that cannot reach this screen skips it; the run carries on.
-          debugPrint('skip 05: $e');
+          await _pop(tester);
+          await _settle(tester);
         }
+        if (!shot05) debugPrint('skip 05 $apple $device');
 
         try {
           // The sources button sits at the end of the rates list and is not
@@ -235,29 +349,36 @@ void main() {
             await tester.scrollUntilVisible(sources.first, 300,
                 scrollable: find.byType(Scrollable).first);
             await tester.tap(sources.first);
-            await shot('06');
+            await _settle(tester);
+            // The IRS card carries "prices": scroll past it to a clean card.
+            await _clean(tester, steps: 60, step: 24);
+            await shoot('06');
             await _pop(tester);
+            await _settle(tester);
           }
         } catch (e) {
-          debugPrint('skip 06: $e');
+          debugPrint('skip 06 $apple $device: $e');
         }
 
         await tester.tap(find.byIcon(Icons.table_chart_outlined));
-        await shot('07');
+        await _toTop(tester);
+        await _clean(tester, steps: 90);
+        await shoot('07');
 
-        // The vehicle picker, opened from the Drive tab.
+        // Back to the Drive tab, then the vehicle picker behind the swap
+        // button: two vehicles, each with its own country.
         await tester.tap(find.byIcon(Icons.play_circle_outline));
-        await tester.pump(const Duration(milliseconds: 300));
+        await _settle(tester);
         try {
-          final vehicle = find.text('Transit Van');
-          if (vehicle.evaluate().isNotEmpty) {
-            await tester.tap(vehicle.first);
-            await shot('08');
-            await tester.tapAt(const Offset(5, 5));
-            await tester.pump(const Duration(milliseconds: 400));
-          }
+          await tester.tap(find.byIcon(Icons.swap_horiz).first);
+          await _settle(tester);
+          // A sheet is short and already in view: no scrolling pass, which
+          // would drag the sheet closed instead of moving a list.
+          await shoot('08');
+          await tester.tapAt(const Offset(5, 5));
+          await _settle(tester);
         } catch (e) {
-          debugPrint('skip 08: $e');
+          debugPrint('skip 08 $apple $device: $e');
         }
 
         // The save sheet for the running trip.
@@ -265,12 +386,13 @@ void main() {
           final stop = find.byIcon(Icons.stop_rounded);
           if (stop.evaluate().isNotEmpty) {
             await tester.tap(stop.first);
-            await shot('09');
+            await _settle(tester);
+            await shoot('09');
             await tester.tapAt(const Offset(5, 5));
-            await tester.pump(const Duration(milliseconds: 400));
+            await _settle(tester);
           }
         } catch (e) {
-          debugPrint('skip 09: $e');
+          debugPrint('skip 09 $apple $device: $e');
         }
 
         // Drive again, with no clock running.
@@ -279,7 +401,9 @@ void main() {
           key: key,
           child: MileageApp(controller: controller),
         ));
-        await shot('10');
+        await _toTop(tester);
+        await _clean(tester, steps: 90);
+        await shoot('10');
         await tester.pumpWidget(const SizedBox());
       });
     }

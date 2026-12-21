@@ -44,26 +44,26 @@ CAPTIONS = {
         "de-DE": ("Alle Fahrten in einer Liste", "Strecke, Kunde und Zweck"),
     },
     "03": {
-        "en-US": ("Fix a trip in seconds", "Purpose, distance and a photo of the odometer"),
-        "ar-SA": ("صحّح الرحلة في ثوانٍ", "الغرض والمسافة وصورة العداد"),
-        "tr-TR": ("Seferi saniyeler içinde düzelt", "Amaç, mesafe ve kilometre fotoğrafı"),
-        "de-DE": ("Fahrt in Sekunden korrigieren", "Zweck, Strecke und Tacho-Foto"),
+        "en-US": ("Fix a trip in seconds", "Distance, purpose and category"),
+        "ar-SA": ("صحّح الرحلة في ثوانٍ", "المسافة والغرض والفئة"),
+        "tr-TR": ("Seferi saniyeler içinde düzelt", "Mesafe, amaç ve kategori"),
+        "de-DE": ("Fahrt in Sekunden korrigieren", "Strecke, Zweck und Kategorie"),
     },
     "04": {
         "en-US": ("Every rate, traced", "Read from the tax office that publishes it"),
-        "ar-SA": ("كل سعر موثّق", "مقروء من الجهة الضريبية التي تنشره"),
+        "ar-SA": ("كل معدل موثّق", "مقروء من الجهة الضريبية التي تنشره"),
         "tr-TR": ("Her oran belgeli", "Yayınlayan vergi dairesinden okunur"),
         "de-DE": ("Jeder Satz belegt", "Gelesen beim Finanzamt, das ihn veröffentlicht"),
     },
     "05": {
         "en-US": ("The rule behind the rate", "Quoted as written, with the source"),
-        "ar-SA": ("القاعدة خلف السعر", "منقولة كما هي مع مصدرها"),
+        "ar-SA": ("القاعدة خلف المعدل", "منقولة كما هي مع مصدرها"),
         "tr-TR": ("Oranın arkasındaki kural", "Yazıldığı gibi, kaynağıyla"),
         "de-DE": ("Die Regel hinter dem Satz", "Wörtlich zitiert, mit Quelle"),
     },
     "06": {
         "en-US": ("The source, in the open", "No rate without its citation"),
-        "ar-SA": ("المصدر ظاهر", "لا سعر بلا مرجعه"),
+        "ar-SA": ("المصدر ظاهر", "لا معدل بلا مرجعه"),
         "tr-TR": ("Kaynak açıkta", "Kaynaksız oran yok"),
         "de-DE": ("Der Beleg liegt offen", "Kein Satz ohne Quelle"),
     },
@@ -75,21 +75,21 @@ CAPTIONS = {
     },
     "08": {
         "en-US": ("One log per vehicle", "Each vehicle keeps its country's rate"),
-        "ar-SA": ("سجل لكل مركبة", "كل مركبة بسعر بلدها"),
+        "ar-SA": ("سجل لكل مركبة", "كل مركبة بمعدل بلدها"),
         "tr-TR": ("Her araç için ayrı kayıt", "Her araç kendi ülkesinin oranıyla"),
         "de-DE": ("Ein Fahrtenbuch je Fahrzeug", "Jedes Fahrzeug mit dem Satz seines Landes"),
     },
     "09": {
-        "en-US": ("Saved with the odometer", "A photo beside the reading"),
-        "ar-SA": ("محفوظة مع العداد", "صورة بجانب القراءة"),
-        "tr-TR": ("Kilometreyle birlikte kaydedilir", "Okumanın yanında bir fotoğraf"),
-        "de-DE": ("Mit dem Tachostand gespeichert", "Ein Foto neben dem Wert"),
+        "en-US": ("Save the trip when you park", "Readings, purpose and the odometer photo"),
+        "ar-SA": ("احفظ الرحلة عند الوصول", "القراءات والغرض وصورة العداد"),
+        "tr-TR": ("Park edince seferi kaydet", "Okumalar, amaç ve kilometre fotoğrafı"),
+        "de-DE": ("Beim Parken die Fahrt speichern", "Werte, Zweck und Tacho-Foto"),
     },
     "10": {
-        "en-US": ("Ready when you set off", "One tap starts the clock"),
-        "ar-SA": ("جاهز متى انطلقت", "لمسة واحدة تشغّل الساعة"),
-        "tr-TR": ("Siz hazır olunca", "Tek dokunuş sayacı başlatır"),
-        "de-DE": ("Bereit, wenn Sie losfahren", "Ein Fingertipp startet die Uhr"),
+        "en-US": ("Your year at a glance", "Distance, deduction and the total so far"),
+        "ar-SA": ("السنة في لمحة", "المسافة والإجمالي حتى اليوم"),
+        "tr-TR": ("Yıl tek bakışta", "Mesafe, toplam ve okumalar"),
+        "de-DE": ("Das Jahr auf einen Blick", "Strecke, Abzug und Summe"),
     },
 }
 
@@ -265,13 +265,17 @@ def compose_banner(screen_paths, out_path, size, locale, title, sub):
 
     # Screens on the other side, clear of the text ink and whole: a banner
     # that slices a screen through its text is the defect this set is avoiding.
-    screen_h = int(h * 0.86)
-    screen_w = int(screen_h * 1320 / 2868)
+    # Both screens whole, inside the canvas: the pair is sized by whichever
+    # limit binds first, the canvas height or the room left beside the copy.
     gap = int(w * 0.02)
+    margin = int(w * 0.045)
+    room = w - int(w * 0.50) - margin
+    by_height = int(int(h * 0.86) * 1320 / 2868)
+    screen_w = min(by_height, (room - gap) // 2)
     xs = [int(w * 0.50) + gap, int(w * 0.50) + gap + screen_w + gap]
     if rtl:
-        ink_left = left - int(d.textlength(title, font=f, direction="rtl", language=lang)) if False else None
-        xs = [int(w * 0.50) - gap - screen_w, int(w * 0.50) - gap - screen_w - gap - screen_w]
+        xs = [int(w * 0.50) - gap - screen_w,
+              int(w * 0.50) - gap - screen_w - gap - screen_w]
     for path, x in zip(screen_paths, xs):
         screen = Image.open(path)
         inner_h = int(round(screen_w * screen.size[1] / screen.size[0]))
