@@ -256,7 +256,7 @@ class _ReportSheet extends StatelessWidget {
   /// there are. A tablet has the height for the whole page, and the preview
   /// is the point of the screen, so it shows more of it.
   static const int _shown = 4;
-  static const int _shownWide = 14;
+  static const int _shownWide = 40;
 
   @override
   Widget build(BuildContext context) {

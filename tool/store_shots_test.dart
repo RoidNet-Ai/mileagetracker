@@ -68,7 +68,7 @@ const _banned = [
   'سعر', 'خصم',
 ];
 
-List<Trip> _trips({bool running = true}) {
+List<Trip> _trips({bool running = true, int extra = 0}) {
   // The log belongs to a US-plated van, so every reading in it was typed in
   // miles: the app shows the unit the meter was read in, and a US vehicle that
   // showed kilometres would be the app lying about the vehicle.
@@ -99,6 +99,24 @@ List<Trip> _trips({bool running = true}) {
     t(9, 4, 15, 9.4, '', Purpose.commute, 'commute'),
     t(10, 5, 11, 44.1, 'Northwind', Purpose.business, 'sitevisit', photo: true),
   ];
+  // A busier month for the tablet, where the report has the height to show it:
+  // a working logbook, not a decorated one.
+  const clients = ['DoorDash', 'Uber', 'Acme Supplies', 'Northwind', 'Site 4'];
+  const cats = ['delivery', 'rideshare', 'sales', 'sitevisit', 'otherbusiness'];
+  for (var i = 0; i < extra; i++) {
+    out.add(Trip(
+      id: 'x$i',
+      vehicleId: i % 3 == 0 ? 'v2' : 'v1',
+      purpose: i % 5 == 0 ? Purpose.personal : Purpose.business,
+      categoryId: cats[i % cats.length],
+      countryCode: i % 3 == 0 ? 'GB' : 'US',
+      startAt: DateTime(2026, 12, 1 + (i % 20), 7 + (i % 11), 10 + (i % 40)),
+      endAt: DateTime(2026, 12, 1 + (i % 20), 8 + (i % 11), 10 + (i % 40)),
+      distance: 8.0 + (i * 7) % 63,
+      unit: unitMiles,
+      client: i % 5 == 0 ? '' : clients[i % clients.length],
+    ));
+  }
   if (running) {
     out.add(Trip(
       id: 'live',
@@ -113,8 +131,8 @@ List<Trip> _trips({bool running = true}) {
   return out;
 }
 
-AppData _data(String code, {bool running = true}) => AppData(
-      trips: _trips(running: running),
+AppData _data(String code, {bool running = true, int extra = 0}) => AppData(
+      trips: _trips(running: running, extra: extra),
       vehicles: const [
         Vehicle(id: 'v1', name: 'Transit Van', plate: '34 ABC 118', countryCode: 'US'),
         Vehicle(id: 'v2', name: 'Civic', countryCode: 'GB'),
@@ -261,7 +279,10 @@ void main() {
       ('ipad', const Size(2048, 2732), 2.0),
     ]) {
       testWidgets('store shots $apple $device', (tester) async {
-        controller.store.data = _data(code);
+        // The tablet shows a full month of work: the report has the height for
+        // it, and an empty half-screen is a blank area in a store image.
+        final extra = device == 'ipad' ? 30 : 0;
+        controller.store.data = _data(code, extra: extra);
         final key = GlobalKey();
 
         tester.view.physicalSize = size;
@@ -424,7 +445,7 @@ void main() {
         }
 
         // Drive again, with no clock running.
-        controller.store.data = _data(code, running: false);
+        controller.store.data = _data(code, running: false, extra: extra);
         await tester.pumpWidget(RepaintBoundary(
           key: key,
           child: MileageApp(controller: controller),
