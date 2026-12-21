@@ -51,8 +51,10 @@ Future<void> _loadFonts() async {
 // not an offer - and currency amounts the app computed from it.
 const _banned = [
   'free', 'freebie', 'gratis', 'kostenlos', 'ücretsiz', 'ucretsiz',
-  'serbest', 'مجان', 'خصم', 'indirim', 'discount', 'trial', 'deneme',
+  'serbest', 'مجان', 'indirim', 'discount', 'trial', 'deneme',
 ];
+// خصم is out for the same reason as سعر: in this app قابل للخصم means the trip
+// is deductible against tax, which is the product working, not a discount.
 // Currency symbols are deliberately not on this list: the deduction figure on
 // the home screen ("$150.04") is the product working, not a store price.
 
@@ -106,6 +108,18 @@ AppData _data(String code, {bool running = true}) => AppData(
       categories: Category.defaults,
       settings: AppSettings(language: code, defaultVehicleId: 'v1'),
     );
+
+/// Leave the pushed page, whichever back affordance this build shows.
+Future<void> _pop(WidgetTester tester) async {
+  final back = find.byType(BackButton);
+  if (back.evaluate().isNotEmpty) {
+    await tester.tap(back.first);
+  } else {
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    nav.pop();
+  }
+  await tester.pump(const Duration(milliseconds: 500));
+}
 
 void _refuseBannedWords(WidgetTester tester, String where) {
   for (final w in tester.widgetList<Text>(find.byType(Text))) {
@@ -204,8 +218,7 @@ void main() {
           if (rateTiles.evaluate().isNotEmpty) {
             await tester.tap(rateTiles.first);
             await shot('05');
-            await tester.pageBack();
-            await tester.pump(const Duration(milliseconds: 400));
+            await _pop(tester);
           }
         } catch (e) {
           // A locale that cannot reach this screen skips it; the run carries on.
@@ -219,8 +232,7 @@ void main() {
                 scrollable: find.byType(Scrollable).first);
             await tester.tap(sources.first);
             await shot('06');
-            await tester.pageBack();
-            await tester.pump(const Duration(milliseconds: 400));
+            await _pop(tester);
           }
         } catch (e) {
           debugPrint('skip 06: $e');
@@ -246,7 +258,7 @@ void main() {
 
         // The save sheet for the running trip.
         try {
-          final stop = find.byIcon(Icons.stop_circle_outlined);
+          final stop = find.byIcon(Icons.stop_rounded);
           if (stop.evaluate().isNotEmpty) {
             await tester.tap(stop.first);
             await shot('09');
