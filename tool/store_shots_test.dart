@@ -226,6 +226,10 @@ void main() {
         }
 
         try {
+          // The sources button sits at the end of the rates list and is not
+          // built until the list is scrolled, so scroll first, then look.
+          await tester.drag(find.byType(InkWell).first, const Offset(0, -3000));
+          await tester.pump(const Duration(milliseconds: 400));
           final sources = find.byIcon(Icons.link);
           if (sources.evaluate().isNotEmpty) {
             await tester.scrollUntilVisible(sources.first, 300,
