@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../core/ads/rewarded_ad.dart';
 import '../core/billing.dart';
 import '../core/config/app_config.dart';
 import '../core/l10n/bidi.dart';
@@ -37,6 +38,8 @@ class SettingsPage extends StatelessWidget {
         // its distances are read in, and the plan. Everything below this is
         // the detail of those four facts.
         _VehiclePlate(controller: c),
+        const SizedBox(height: 12),
+        const _RewardedCard(),
         const SizedBox(height: 12),
         // Two settings, not two menus: five languages and three unit modes
         // as chips, so the whole of Settings fits on one screen instead of
@@ -570,6 +573,60 @@ class _BackupCardState extends State<_BackupCard> {
                     color: _failed ? p.ink : null,
                   ),
             ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+
+/// Rewarded entry, visible in Settings before any free limit: watch one
+/// short ad, every ad stops for 24 hours. Hidden for Pro.
+class _RewardedCard extends StatefulWidget {
+  const _RewardedCard();
+
+  @override
+  State<_RewardedCard> createState() => _RewardedCardState();
+}
+
+class _RewardedCardState extends State<_RewardedCard> {
+  bool _busy = false;
+  String? _message;
+
+  Future<void> _watch() async {
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    final earned = await RewardedAds.show();
+    if (earned) await Billing.grantRewardedAdFreeDay();
+    if (!mounted) return;
+    final s = Strings.of(context);
+    setState(() {
+      _busy = false;
+      _message = s.t(earned ? 'rewardedDone' : 'rewardedFailed');
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (Billing.isPro.value) return const SizedBox.shrink();
+    final s = Strings.of(context);
+    return SectionCard(
+      title: s.t('rewardedTitle'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(s.t('rewardedBody')),
+          const SizedBox(height: 10),
+          FilledButton(
+            onPressed: _busy ? null : _watch,
+            child: Text(s.t('rewardedButton')),
+          ),
+          if (_message != null) ...[
+            const SizedBox(height: 8),
+            Text(_message!),
           ],
         ],
       ),
