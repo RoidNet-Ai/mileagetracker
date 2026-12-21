@@ -92,7 +92,7 @@ void main() {
 
       final labels = {
         'en': ['Trips', 'Rates', 'Reports', 'Settings'],
-        'ar': ['الرحلات', 'الأسعار', 'التقارير', 'الإعدادات'],
+        'ar': ['الرحلات', 'المعدلات', 'التقارير', 'الإعدادات'],
         'tr': ['Yolculuklar', 'Oranlar', 'Raporlar', 'Ayarlar'],
         'de': ['Fahrten', 'Sätze', 'Berichte', 'Einstellungen'],
       }[lang]!;
