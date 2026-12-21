@@ -995,7 +995,7 @@ class Strings {
       'noteUkSelfEmployed': 'Aynı oranlar, kendi işini yapanın vergiye saydığı basitleştirilmiş kilometre oranlarıdır.',
       'noteCaTerritories': 'Yukon, Nunavut ve Kuzeybatı Toprakları için kilometre başına 4 sent ekle.',
       'noteCaThreshold': '5.000 km eşiği takvim yılı için akan bir toplamdır, her yolculuk için yeni bir hak değildir.',
-      'noteAuCap': 'Kilometre başına sent yöntemi araç başına gelir yılında 5.000 km'de durur. Sonrası için yalnızca seyir defteri yöntemi işler.',
+      'noteAuCap': 'Kilometre başına sent yöntemi araç başına gelir yılında 5.000 km\'de durur. Sonrası için yalnızca seyir defteri yöntemi işler.',
       'noteAuIncomeYear': 'Avustralya gelir yılı 1 Temmuz ile 30 Haziran arasıdır.',
       'noteAuLogbook':
           'Seyir defteri her iş yolculuğu için tarihi, yolculuk başındaki ve sonundaki sayaç okumasını, kilometreyi, varış yerini ve nedeni; ayrıca en az 12 hafta kesintisiz bir dönemin başındaki ve sonundaki sayaç okumasını kaydeder.',
@@ -1004,7 +1004,7 @@ class Strings {
           'İşe gidiş oranı gidiş-dönüş kilometreleri üzerinden değil, iş günü başına tek yön mesafe üzerinden ödenir.',
       'noteDeCeiling': '4.500 euroluk yıllık tavan yalnızca araç kullanılmadığında geçerlidir.',
       'noteTrNoRate': 'Türkiye ticari sürüş için kilometre başına oran yayımlamaz; bu uygulama oran uydurmaz.',
-      'noteTrSeventy': 'Giderler belgeyle vergiye sayılır ve binek otomobilin cari giderlerinin yalnızca %70'i sayılır.',
+      'noteTrSeventy': 'Giderler belgeyle vergiye sayılır ve binek otomobilin cari giderlerinin yalnızca %70\'i sayılır.',
       'noteTrRent': 'Kiralanan binek otomobil ayda 46.000 liraya kadar vergiye sayılır, KDV hariç.',
       'noteTrVat': 'Alımda ödenen KDV ve ÖTV 1.200.000 liraya kadar vergiye sayılır.',
       'periodUsH1': '2026 ilk yarısı, yıl ortası artışından önce.',
