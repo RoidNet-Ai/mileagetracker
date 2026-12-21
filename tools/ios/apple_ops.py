@@ -4,7 +4,7 @@
 Modes:
   inspect  read-only full live state (metadata, images, products, builds)
   fix      verify/fix metadata via ASC API, then independent read-back
-  submit   preflight (VALID build attached, MANUAL, 175/175, complete
+  submit   preflight (VALID build attached, AFTER_APPROVAL, 175/175, complete
            images placed, products READY_TO_SUBMIT) then ONE combined
            review submission (version + both IAP versions), read-back.
            Refuses to submit when images are incomplete. Apple manual
@@ -24,7 +24,7 @@ API = "https://api.appstoreconnect.apple.com"
 BUNDLE = "com.roidnet.mileagetracker"
 APP_ID = "6850192155"
 VERSION = "1.0.0"
-BUILD_NUMBER = os.environ.get("ASC_BUILD_NUMBER", "3")
+BUILD_NUMBER = os.environ.get("ASC_BUILD_NUMBER", "4")
 LOCALES = ("en-US", "ar-SA", "tr", "de-DE")
 PRIVACY = "https://roidnet.com/links/app-privacy.html"
 TERMS = "https://roidnet.com/links/app-terms.html"
@@ -333,8 +333,8 @@ def fix(c, st):
         attrs["versionString"] = VERSION
     if va.get("copyright") != "2026 RoidNet":
         attrs["copyright"] = "2026 RoidNet"
-    if va.get("releaseType") != "MANUAL":
-        attrs["releaseType"] = "MANUAL"
+    if va.get("releaseType") != "AFTER_APPROVAL":
+        attrs["releaseType"] = "AFTER_APPROVAL"
     if attrs:
         patch(c, f"/v1/appStoreVersions/{ver['id']}", "appStoreVersions",
               ver["id"], attrs, "version fields " + ",".join(attrs))
@@ -494,8 +494,8 @@ def submit(c, st):
              f"{ba.get('processingState')}, want {BUILD_NUMBER} VALID")
     if va.get("versionString") != VERSION:
         fail(f"versionString {va.get('versionString')} want {VERSION}")
-    if va.get("releaseType") != "MANUAL":
-        fail(f"releaseType {va.get('releaseType')} want MANUAL")
+    if va.get("releaseType") != "AFTER_APPROVAL":
+        fail(f"releaseType {va.get('releaseType')} want AFTER_APPROVAL")
     if st["avail"] != st["total"] or st["total"] < 175:
         fail(f"territories {st['avail']}/{st['total']} want 175/175")
     notes = (st["detail"].get("attributes") or {}).get("notes") or ""
