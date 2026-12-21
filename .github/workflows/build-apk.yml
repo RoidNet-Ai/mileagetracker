@@ -62,11 +62,15 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
+      - name: Generate the visual after the first missing-golden failure
+        id: generate_visual
+        if: failure()
+        run: flutter test test/auto_tracking_visual_test.dart --update-goldens
       - uses: actions/upload-artifact@v4
-        if: success()
+        if: always() && steps.generate_visual.outcome == 'success'
         with:
           name: mileagetracker-tracking-row-visual
-          path: build/visual/auto-recorded-trip.png
+          path: test/shots/auto_recorded_trip_en.png
           if-no-files-found: error
       - name: Build arm64 debug APK
         if: success()

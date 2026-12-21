@@ -1,7 +1,6 @@
 import 'dart:io';
-import 'dart:ui' as ui;
 
-import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mileagetracker/app.dart';
@@ -9,14 +8,13 @@ import 'package:mileagetracker/data/models.dart';
 import 'package:mileagetracker/data/providers.dart';
 import 'package:mileagetracker/data/store.dart';
 
-/// Captures the actual trip row for visual inspection. This only checks Flutter
-/// presentation and does not stand in for an Android tracking test.
+/// Renders the real trip list at phone width. This checks presentation only,
+/// not whether Android detects or records a drive.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late Directory dir;
   late AppController controller;
-  final boundaryKey = GlobalKey();
 
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('tracking_visual');
@@ -52,12 +50,7 @@ void main() {
     tester.view.devicePixelRatio = 2.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(
-      RepaintBoundary(
-        key: boundaryKey,
-        child: MileageApp(controller: controller),
-      ),
-    );
+    await tester.pumpWidget(MileageApp(controller: controller));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('Trips').last);
     await tester.pump(const Duration(milliseconds: 400));
@@ -65,17 +58,9 @@ void main() {
     expect(find.textContaining('Recorded automatically'), findsOneWidget);
     expect(find.textContaining('2 location fixes were ignored'), findsOneWidget);
     expect(tester.takeException(), isNull);
-
-    final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(boundaryKey));
-    final image = await boundary.toImage(pixelRatio: 2.0);
-    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-    image.dispose();
-    expect(bytes, isNotNull);
-
-    await tester.runAsync(() async {
-      final output = File('build/visual/auto-recorded-trip.png');
-      await output.parent.create(recursive: true);
-      await output.writeAsBytes(bytes!.buffer.asUint8List(), flush: true);
-    });
+    await expectLater(
+      find.byType(MileageApp),
+      matchesGoldenFile('shots/auto_recorded_trip_en.png'),
+    );
   });
 }
