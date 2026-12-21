@@ -141,16 +141,31 @@ def rounded_mask(size, radius):
     return mask
 
 
-def device(img, screen, top, width, bezel):
+def device(img, screen, top, width, bezel, pad_frac=0.0):
+    """Paste the whole screen inside a device outline.
+
+    pad_frac adds a band in the app's own colours above and below the capture:
+    the corner radius is cut out of the screen corners, and a capture whose tab
+    bar sits on the last row loses its labels to that arc. The band pushes the
+    content clear of the arc without cropping anything.
+    """
     w, h = img.size
     x0 = (w - width) // 2
     y0 = top
     radius = int(width * 0.10)
+    pad = int(width * pad_frac)
+    screen_h = int(round(width * screen.size[1] / screen.size[0]))
+    inner_h = screen_h + pad * 2
     bez = ImageDraw.Draw(img)
-    bez.rounded_rectangle([x0 - bezel, y0 - bezel, x0 + width + bezel, h + radius],
+    bez.rounded_rectangle([x0 - bezel, y0 - bezel, x0 + width + bezel,
+                           y0 + inner_h + bezel + radius],
                           radius=radius + bezel, fill=(8, 14, 18))
-    inner_h = int(round(width * screen.size[1] / screen.size[0]))
-    panel = screen.convert("RGB").resize((width, inner_h), Image.LANCZOS)
+    src = screen.convert("RGB")
+    panel = Image.new("RGB", (width, inner_h), src.getpixel((src.size[0] // 2, 1)))
+    ImageDraw.Draw(panel).rectangle(
+        [0, inner_h - pad, width, inner_h],
+        fill=src.getpixel((src.size[0] // 2, src.size[1] - 2)))
+    panel.paste(src.resize((width, screen_h), Image.LANCZOS), (0, pad))
     img.paste(panel, (x0, y0), rounded_mask((width, inner_h), radius))
 
 
@@ -198,7 +213,11 @@ def compose_frame(screen_path, out_path, size, locale, title, sub):
     bottom_margin = int(h * 0.020)
     avail_h = h - device_top - bottom_margin
     fit_w = int(avail_h * screen.size[0] / screen.size[1])
-    device(img, screen, device_top, min(int(w * 0.80), fit_w), int(w * 0.012))
+    pad_frac = 0.035
+    fit_w = int((avail_h - int(w * 0.80) * pad_frac * 2)
+                * screen.size[0] / screen.size[1])
+    device(img, screen, device_top, min(int(w * 0.80), fit_w), int(w * 0.012),
+           pad_frac=pad_frac)
     img.convert("RGB").save(out_path, "PNG")
 
 
@@ -267,6 +286,96 @@ def compose_banner(screen_paths, out_path, size, locale, title, sub):
     img.convert("RGB").save(out_path, "PNG")
 
 
+def compose_frame_compact(screen_path, out_path, size, locale, title, sub,
+                          pad_frac=0.0):
+    """Smaller canvas (iPad portrait, Play phone): the caption block is tighter
+    so the device keeps the room, and the whole screen still sits inside it."""
+    w, h = size
+    name, direction, lang = LOCALES[locale]
+    rtl = direction == "rtl"
+    bold = F_AR_B if lang == "ar" else F_LATIN_B
+    reg = F_AR_R if lang == "ar" else F_LATIN_R
+
+    img = background(w, h)
+    d = ImageDraw.Draw(img)
+
+    badge_f = font(bold, int(w * 0.022))
+    tw = d.textlength(name, font=badge_f, direction="rtl" if rtl else "ltr", language=lang)
+    pad_x, pad_y = int(badge_f.size * 0.9), int(badge_f.size * 0.5)
+    bw, bh = int(tw + pad_x * 2), badge_f.size + pad_y * 2
+    bx, by = (w - bw) // 2, int(h * 0.026)
+    d.rounded_rectangle([bx, by, bx + bw, by + bh], radius=bh // 2,
+                        outline=(255, 255, 255, 220), width=max(2, badge_f.size // 14))
+    draw_text(d, (w // 2, by + bh // 2), name, badge_f, INK, rtl, lang)
+
+    max_w = int(w * 0.90)
+    size_px = int(w * 0.052)
+    while size_px > int(w * 0.028):
+        f = font(bold, size_px)
+        if len(wrap(d, title, f, max_w, rtl, lang)) <= 2:
+            break
+        size_px -= 2
+    f = font(bold, size_px)
+    y = int(h * 0.072)
+    for line in wrap(d, title, f, max_w, rtl, lang):
+        draw_text(d, (w // 2, y), line, f, INK, rtl, lang, anchor="ma")
+        y += int(size_px * 1.16)
+
+    sub_f = font(reg, int(w * 0.024))
+    sub_y = y + int(h * 0.004)
+    for line in wrap(d, sub, sub_f, max_w, rtl, lang)[:1]:
+        draw_text(d, (w // 2, sub_y), line, sub_f, INK_SOFT, rtl, lang, anchor="ma")
+        sub_y += int(sub_f.size * 1.3)
+
+    screen = Image.open(screen_path)
+    gap = int(h * 0.022)
+    device_top = max(int(h * 0.185), sub_y + gap)
+    bottom_margin = int(h * 0.016)
+    avail_h = h - device_top - bottom_margin
+    pad_frac = 0.05
+    fit_w = int((avail_h - int(w * 0.86) * pad_frac * 2)
+                * screen.size[0] / screen.size[1])
+    dev_w = min(int(w * 0.86), fit_w)
+    device(img, screen, device_top, dev_w, int(w * 0.010), pad_frac=pad_frac)
+    img.convert("RGB").save(out_path, "PNG")
+
+
+def compose_feature(screen_path, out_path, size, locale, title):
+    """Play feature graphic: the app name, a line of copy, one real screen."""
+    w, h = size
+    name, direction, lang = LOCALES[locale]
+    rtl = direction == "rtl"
+    bold = F_AR_B if lang == "ar" else F_LATIN_B
+    reg = F_AR_R if lang == "ar" else F_LATIN_R
+    img = background(w, h)
+    d = ImageDraw.Draw(img)
+
+    text_w = int(w * 0.56)
+    left = int(w * 0.06) if not rtl else int(w * 0.94)
+    anchor = "la" if not rtl else "ra"
+
+    name_f = font(bold, int(w * 0.055))
+    draw_text(d, (left, int(h * 0.30)), name, name_f, INK, rtl, lang, anchor=anchor)
+    line_f = font(reg, int(w * 0.030))
+    draw_text(d, (left, int(h * 0.48)), title, line_f, INK_SOFT, rtl, lang, anchor=anchor)
+
+    screen = Image.open(screen_path)
+    screen_h = int(h * 0.94)
+    screen_w = int(screen_h * screen.size[0] / screen.size[1])
+    x = int(w * 0.58) if not rtl else int(w * 0.42) - screen_w
+    top = int((h - screen_h) / 2)
+    radius = int(screen_w * 0.09)
+    d.rounded_rectangle([x - int(w * 0.008), top - int(w * 0.008),
+                         x + screen_w + int(w * 0.008), top + screen_h + int(w * 0.008)],
+                        radius=radius + int(w * 0.008), fill=(8, 14, 18))
+    panel = screen.convert("RGB").resize((screen_w, screen_h), Image.LANCZOS)
+    img.paste(panel, (x, top), rounded_mask((screen_w, screen_h), radius))
+    img.convert("RGB").save(out_path, "PNG")
+
+
+PLAY_FRAMES = ["01", "02", "03", "04", "05", "07", "08", "10"]
+
+
 def main():
     for locale in LOCALES:
         raw = os.path.join(SHOTS, locale, "iphone")
@@ -292,7 +401,38 @@ def main():
                            (3840, 1646), locale, first[0], first[1])
             compose_banner(header_screens, os.path.join(OUT, locale, "search.png"),
                            (3840, 2560), locale, first[0], first[1])
-        print(f"{locale}: {made} frames")
+        # iPad set: the same ten frames on the tablet canvas.
+        ipad_raw = os.path.join(SHOTS, locale, "ipad")
+        if os.path.isdir(ipad_raw):
+            ipad_out = os.path.join(OUT, locale, "apple-ipad")
+            os.makedirs(ipad_out, exist_ok=True)
+            ipad_made = 0
+            for i, source in enumerate(sorted(CAPTIONS), start=1):
+                path = os.path.join(ipad_raw, f"{source}.png")
+                if not os.path.exists(path):
+                    continue
+                title, sub = CAPTIONS[source][locale]
+                compose_frame_compact(path, os.path.join(ipad_out, f"{i:02d}.png"),
+                                      (2048, 2732), locale, title, sub)
+                ipad_made += 1
+            print(f"{locale}: {ipad_made} ipad frames")
+
+        # Play: eight phone frames on the Play canvas, plus the feature graphic.
+        play_out = os.path.join(OUT, locale, "play")
+        os.makedirs(play_out, exist_ok=True)
+        play_made = 0
+        for i, source in enumerate(PLAY_FRAMES, start=1):
+            path = os.path.join(raw, f"{source}.png")
+            if not os.path.exists(path):
+                continue
+            title, sub = CAPTIONS[source][locale]
+            compose_frame_compact(path, os.path.join(play_out, f"{i:02d}.png"),
+                                  (1080, 1920), locale, title, sub)
+            play_made += 1
+        compose_feature(os.path.join(raw, "01.png"),
+                        os.path.join(play_out, "feature-graphic-1024x500.png"),
+                        (1024, 500), locale, first[0])
+        print(f"{locale}: {play_made} play frames + feature graphic")
 
 
 if __name__ == "__main__":
