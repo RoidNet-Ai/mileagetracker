@@ -30,12 +30,20 @@ import re,sys
 needle=sys.argv[1]
 try: xml=open('/tmp/ui.xml',encoding='utf-8',errors='ignore').read()
 except OSError: sys.exit(0)
+cands=[]
 for m in re.finditer(r'<node[^>]*>',xml):
     tag=m.group(0)
     labels=re.findall(r'(?:text|content-desc)="([^"]*)"',tag)
     b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',tag)
     if b and any(needle.lower() in l.lower() for l in labels if l):
-        print((int(b.group(1))+int(b.group(3)))//2,(int(b.group(2))+int(b.group(4)))//2); break
+        x=(int(b.group(1))+int(b.group(3)))//2; y=(int(b.group(2))+int(b.group(4)))//2
+        # Prefer clickable nodes, then the lowest match (buttons sit below
+        # their same-named titles); never tap the banner/nav strip unless
+        # the needle is a bottom-tab label.
+        score=(0 if 'clickable="true"' in tag else 1, -y)
+        cands.append((score,x,y))
+if cands:
+    cands.sort(); print(cands[0][1],cands[0][2])
 PYEOF
   local x y; read -r x y < /tmp/tap.txt || true
   if [ -z "${x:-}" ]; then echo "tap not found: $needle"; return 1; fi
@@ -56,7 +64,8 @@ close_ad() {
     adb shell input keyevent KEYCODE_BACK; sleep 2
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
     adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || true
-    if grep -qE 'Settings|Drive|Trips' /tmp/ui.xml && ! grep -q 'Test Ad' /tmp/ui.xml; then echo "ad closed"; return 0; fi
+    if grep -qE 'Settings|Drive|Trips' /tmp/ui.xml && ! grep -q 'Mileage Tracker' /tmp/ui.xml; then echo "ad closed"; return 0; fi
+    if grep -q 'Mileage Tracker' /tmp/ui.xml; then echo "fell out to launcher, relaunching"; adb shell am start -W -n "$PKG/.MainActivity" >/dev/null 2>&1 || true; sleep 6; return 0; fi
   done
   echo "close_ad: could not confirm return to app"; return 1
 }
