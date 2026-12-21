@@ -25,8 +25,27 @@ void main() {
     expect(AdConfig.isUsable('$testPublisher~3347511713'), isFalse);
   });
 
-  test('with no ids from the build, ads are off', () {
-    expect(AdConfig.isConfigured, isFalse);
+  test('the pinned ids are this app\'s real AdMob records', () {
+    // Live read-back 2026-12-21: Android ~9732881054, iOS ~9990388588,
+    // five units each. A test-publisher fallback would earn nothing.
+    expect(AdConfig.isConfigured, isTrue);
+    expect(AdConfig.androidAppId, endsWith('~9732881054'));
+    expect(AdConfig.iosAppId, endsWith('~9990388588'));
+    for (final id in [
+      AdConfig.androidBannerUnitId,
+      AdConfig.androidInterstitialUnitId,
+      AdConfig.androidAppOpenUnitId,
+      AdConfig.androidNativeUnitId,
+      AdConfig.androidRewardedUnitId,
+      AdConfig.iosBannerUnitId,
+      AdConfig.iosInterstitialUnitId,
+      AdConfig.iosAppOpenUnitId,
+      AdConfig.iosNativeUnitId,
+      AdConfig.iosRewardedUnitId,
+    ]) {
+      expect(AdConfig.isReal(id), isTrue, reason: id);
+      expect(id, isNot(startsWith(testPublisher)));
+    }
   });
 
   test('the unlock gate is closed until the store says otherwise', () {
