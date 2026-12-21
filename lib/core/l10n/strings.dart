@@ -29,6 +29,29 @@ class Strings {
     return d(value);
   }
 
+  /// A label in capitals, in the way this language writes capitals.
+  ///
+  /// Turkish has two i's: a dotted i rises to İ and a dotless ı rises to I.
+  /// Dart's toUpperCase() maps every i to I, which is why the kicker over
+  /// "Tarih" read TARIH and "Müşteriye" read MÜŞTERIYE. The table is written
+  /// in the language's own letters, so the capitals have to come from the
+  /// language too, not from the code unit.
+  String upper(String text) {
+    if (code != 'tr') return text.toUpperCase();
+    final out = StringBuffer();
+    for (final ch in text.split('')) {
+      switch (ch) {
+        case 'i':
+          out.write('İ');
+        case 'ı':
+          out.write('I');
+        default:
+          out.write(ch.toUpperCase());
+      }
+    }
+    return out.toString();
+  }
+
   /// A rate period as this language writes it. Both dates stay in Latin
   /// digits and each one is isolated left-to-right, so an Arabic line keeps
   /// the dates intact and the joining word comes from the language rather
@@ -293,7 +316,9 @@ class Strings {
       'tiers': 'How it is applied',
       'firstUpTo': 'First {n} {unit}',
       'beyond': 'Beyond {n} {unit}',
-      'flat': 'Every {unit}',
+      'flat': 'per {unit}',
+      'flatUnitMile': 'mile',
+      'flatUnitKm': 'kilometre',
       'taxYear': 'Tax year',
       'caps': 'Money limits set by law',
       'retentionTitle': 'Keeping the record',
@@ -577,6 +602,8 @@ class Strings {
       'firstUpTo': 'أول {n} {unit}',
       'beyond': 'ما بعد {n} {unit}',
       'flat': 'لكل {unit}',
+      'flatUnitMile': 'ميل',
+      'flatUnitKm': 'كيلومتر',
       'taxYear': 'السنة الضريبية',
       'caps': 'حدود مالية يحددها القانون',
       'retentionTitle': 'حفظ السجل',
@@ -865,7 +892,9 @@ class Strings {
       'tiers': 'Nasıl uygulanır',
       'firstUpTo': 'İlk {n} {unit}',
       'beyond': '{n} {unit} sonrası',
-      'flat': 'Her {unit}',
+      'flat': '{unit} başına',
+      'flatUnitMile': 'mil',
+      'flatUnitKm': 'kilometre',
       'taxYear': 'Vergi yılı',
       'caps': 'Kanunun koyduğu parasal sınırlar',
       'retentionTitle': 'Kaydın saklanması',
@@ -942,7 +971,7 @@ class Strings {
       'purposePersonal': 'Özel',
       'purposeMedical': 'Sağlık',
       'purposeMoving': 'Taşınma',
-      'purposeCharity': 'Hayır',
+      'purposeCharity': 'Bağış',
       'purposeCommute': 'İşe gidiş',
       'catRideshare': 'Yolcu veya kurye',
       'catDelivery': 'Teslimat',
@@ -959,14 +988,14 @@ class Strings {
       'countryAU': 'Avustralya',
       'countryDE': 'Almanya',
       'countryTR': 'Türkiye',
-      'noteUsMidYear': 'İş oranı 1 Temmuz 2026 ve sonrası için milden 72,5 sentten 76 sente çıktı; her yolculuk kendi tarihiyle hesaplanır.',
-      'noteUsCharity': 'Hayır oranı kanunla 14 sent olarak sabittir ve değişmedi.',
+      'noteUsMidYear': 'İş oranı 1 Temmuz 2026 ve sonrası için mil başına 72,5 sentten 76 sente çıktı; her yolculuk kendi tarihiyle hesaplanır.',
+      'noteUsCharity': 'Bağış oranı kanunla 14 sent olarak sabittir ve değişmedi.',
       'noteUsMoving': 'Taşınma gideri yalnızca fiilen görev yapan askerler için vergiye sayılır.',
       'noteUkTaxYear': '10.000 mil eşiği, 6 Nisan ile 5 Nisan arasındaki her vergi yılı için ve tüm araçlar toplamında sayılır.',
       'noteUkSelfEmployed': 'Aynı oranlar, kendi işini yapanın vergiye saydığı basitleştirilmiş kilometre oranlarıdır.',
       'noteCaTerritories': 'Yukon, Nunavut ve Kuzeybatı Toprakları için kilometre başına 4 sent ekle.',
       'noteCaThreshold': '5.000 km eşiği takvim yılı için akan bir toplamdır, her yolculuk için yeni bir hak değildir.',
-      'noteAuCap': 'Kilometre başına sent yöntemi araç başına gelir yılında 5.000 km de durur. Sonrası için yalnızca seyir defteri yöntemi işler.',
+      'noteAuCap': 'Kilometre başına sent yöntemi araç başına gelir yılında 5.000 km'de durur. Sonrası için yalnızca seyir defteri yöntemi işler.',
       'noteAuIncomeYear': 'Avustralya gelir yılı 1 Temmuz ile 30 Haziran arasıdır.',
       'noteAuLogbook':
           'Seyir defteri her iş yolculuğu için tarihi, yolculuk başındaki ve sonundaki sayaç okumasını, kilometreyi, varış yerini ve nedeni; ayrıca en az 12 hafta kesintisiz bir dönemin başındaki ve sonundaki sayaç okumasını kaydeder.',
@@ -975,7 +1004,7 @@ class Strings {
           'İşe gidiş oranı gidiş-dönüş kilometreleri üzerinden değil, iş günü başına tek yön mesafe üzerinden ödenir.',
       'noteDeCeiling': '4.500 euroluk yıllık tavan yalnızca araç kullanılmadığında geçerlidir.',
       'noteTrNoRate': 'Türkiye ticari sürüş için kilometre başına oran yayımlamaz; bu uygulama oran uydurmaz.',
-      'noteTrSeventy': 'Giderler belgeyle vergiye sayılır ve binek otomobilin cari giderlerinin yalnızca %70 i sayılır.',
+      'noteTrSeventy': 'Giderler belgeyle vergiye sayılır ve binek otomobilin cari giderlerinin yalnızca %70'i sayılır.',
       'noteTrRent': 'Kiralanan binek otomobil ayda 46.000 liraya kadar vergiye sayılır, KDV hariç.',
       'noteTrVat': 'Alımda ödenen KDV ve ÖTV 1.200.000 liraya kadar vergiye sayılır.',
       'periodUsH1': '2026 ilk yarısı, yıl ortası artışından önce.',
@@ -1153,9 +1182,11 @@ class Strings {
       'claimable': 'Abziehbar',
       'notClaimable': 'Nicht abziehbar',
       'tiers': 'So wird es angewandt',
-      'firstUpTo': 'Erste {n} {unit}',
-      'beyond': 'Ab {n} {unit}',
-      'flat': 'Je {unit}',
+      'firstUpTo': 'Für die ersten {n} {unit}',
+      'beyond': 'ab {n} {unit}',
+      'flat': 'je {unit}',
+      'flatUnitMile': 'Meile',
+      'flatUnitKm': 'Kilometer',
       'taxYear': 'Steuerjahr',
       'caps': 'Gesetzliche Betragsgrenzen',
       'retentionTitle': 'Aufbewahrung des Nachweises',
@@ -1232,7 +1263,7 @@ class Strings {
       'purposePersonal': 'Privat',
       'purposeMedical': 'Medizinisch',
       'purposeMoving': 'Umzug',
-      'purposeCharity': 'Wohltätig',
+      'purposeCharity': 'Gemeinnützig',
       'purposeCommute': 'Arbeitsweg',
       'catRideshare': 'Fahrdienst oder Lieferung',
       'catDelivery': 'Lieferung',
