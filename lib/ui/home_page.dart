@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../core/ads/fullscreen_ads.dart';
 import '../core/l10n/digits.dart';
 import '../core/l10n/strings.dart';
 import '../core/theme/app_theme.dart';
@@ -78,7 +79,11 @@ class _HomePageState extends State<HomePage> {
       backgroundColor: Colors.transparent,
       builder: (_) => SaveTripSheet(trip: trip),
     );
-    if (saved != null && mounted) setState(() {});
+    if (saved != null && mounted) {
+      setState(() {});
+      // Natural break: the trip is saved and the sheet is closed.
+      FullscreenAds.maybeShowInterstitial();
+    }
   }
 
   @override
