@@ -24,7 +24,7 @@ class PageHeader extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                kicker.toUpperCase(),
+                Strings.of(context).upper(kicker),
                 style: theme.textTheme.labelMedium?.copyWith(
                   color: p.route,
                   letterSpacing: 1.1,
