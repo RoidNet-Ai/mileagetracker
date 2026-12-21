@@ -15,6 +15,7 @@ concurrency:
 
 jobs:
   apk:
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/design-pass'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -36,4 +37,32 @@ jobs:
         with:
           name: mileagetracker-apk
           path: build/app/outputs/flutter-apk/*.apk
+          if-no-files-found: error
+
+  debug-compile:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/android/first-compile'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Confirm checkout matches dispatched ref
+        shell: bash
+        run: |
+          actual="$(git rev-parse HEAD)"
+          printf "Build checkout: %s\nEvent SHA: %s\n" "$actual" "$GITHUB_SHA"
+          test "$actual" = "$GITHUB_SHA"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.3'
+          cache: true
+      - run: flutter pub get
+      - run: flutter build apk --debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mileagetracker-android-debug-first-compile
+          path: build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
