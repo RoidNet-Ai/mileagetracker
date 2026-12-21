@@ -61,6 +61,10 @@ Future<void> _loadFonts() async {
 const _banned = [
   'free', 'freebie', 'gratis', 'kostenlos', 'ücretsiz', 'ucretsiz',
   'serbest', 'مجان', 'indirim', 'discount', 'trial', 'deneme', 'price',
+  // The Arabic price and discount words are banned too: the app now says
+  // «المعدلات» and «يُحسب للضريبة», so a frame that still carries «سعر» or
+  // «خصم» is a frame shot from the old wording, and the harness stops it.
+  'سعر', 'خصم',
 ];
 
 List<Trip> _trips({bool running = true}) {
