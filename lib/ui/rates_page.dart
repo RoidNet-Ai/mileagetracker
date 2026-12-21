@@ -233,7 +233,11 @@ class CountryRatePage extends StatelessWidget {
                             Text(
                               tier.upTo == null
                                   ? '${Money.rate(tier.rate, country.currency)} '
-                                      '${s.t('flat', {'unit': unit})}'
+                                      '${s.t('flat', {
+                                        'unit': country.unit == RateUnit.mile
+                                            ? s.t('flatUnitMile')
+                                            : s.t('flatUnitKm'),
+                                      })}'
                                   : '${Money.rate(tier.rate, country.currency)} '
                                       '${s.t('firstUpTo', {
                                         'n': s.d(tier.upTo!.toStringAsFixed(0)),

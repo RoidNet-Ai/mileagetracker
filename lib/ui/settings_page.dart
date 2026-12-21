@@ -236,7 +236,7 @@ class _VehiclePlate extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      s.t('vehicle').toUpperCase(),
+                      s.upper(s.t('vehicle')),
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: p.route,
                         letterSpacing: 1.1,

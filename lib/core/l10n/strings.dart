@@ -29,6 +29,29 @@ class Strings {
     return d(value);
   }
 
+  /// A label in capitals, in the way this language writes capitals.
+  ///
+  /// Turkish has two i's: a dotted i rises to İ and a dotless ı rises to I.
+  /// Dart's toUpperCase() maps every i to I, which is why the kicker over
+  /// "Tarih" read TARIH and "Müşteriye" read MÜŞTERIYE. The table is written
+  /// in the language's own letters, so the capitals have to come from the
+  /// language too, not from the code unit.
+  String upper(String text) {
+    if (code != 'tr') return text.toUpperCase();
+    final out = StringBuffer();
+    for (final ch in text.split('')) {
+      switch (ch) {
+        case 'i':
+          out.write('İ');
+        case 'ı':
+          out.write('I');
+        default:
+          out.write(ch.toUpperCase());
+      }
+    }
+    return out.toString();
+  }
+
   /// A rate period as this language writes it. Both dates stay in Latin
   /// digits and each one is isolated left-to-right, so an Arabic line keeps
   /// the dates intact and the joining word comes from the language rather
@@ -294,6 +317,8 @@ class Strings {
       'firstUpTo': 'First {n} {unit}',
       'beyond': 'Beyond {n} {unit}',
       'flat': 'Every {unit}',
+      'flatUnitMile': 'mile',
+      'flatUnitKm': 'kilometre',
       'taxYear': 'Tax year',
       'caps': 'Money limits set by law',
       'retentionTitle': 'Keeping the record',
@@ -577,6 +602,8 @@ class Strings {
       'firstUpTo': 'أول {n} {unit}',
       'beyond': 'ما بعد {n} {unit}',
       'flat': 'لكل {unit}',
+      'flatUnitMile': 'ميل',
+      'flatUnitKm': 'كيلومتر',
       'taxYear': 'السنة الضريبية',
       'caps': 'حدود مالية يحددها القانون',
       'retentionTitle': 'حفظ السجل',
@@ -866,6 +893,8 @@ class Strings {
       'firstUpTo': 'İlk {n} {unit}',
       'beyond': '{n} {unit} sonrası',
       'flat': 'Her {unit}',
+      'flatUnitMile': 'mil',
+      'flatUnitKm': 'kilometre',
       'taxYear': 'Vergi yılı',
       'caps': 'Kanunun koyduğu parasal sınırlar',
       'retentionTitle': 'Kaydın saklanması',
@@ -1156,6 +1185,8 @@ class Strings {
       'firstUpTo': 'Erste {n} {unit}',
       'beyond': 'Ab {n} {unit}',
       'flat': 'Je {unit}',
+      'flatUnitMile': 'Meile',
+      'flatUnitKm': 'Kilometer',
       'taxYear': 'Steuerjahr',
       'caps': 'Gesetzliche Betragsgrenzen',
       'retentionTitle': 'Aufbewahrung des Nachweises',
