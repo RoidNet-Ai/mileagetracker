@@ -13,7 +13,7 @@ val admobAppId: String =
         ?: (project.findProperty("ADMOB_APP_ID_ANDROID") as String?))
         ?.trim()
         ?.takeIf { it.startsWith("ca-app-pub-") }
-        ?: "ca-app-pub-3940256099942544~3347511713"
+        ?: "ca-app-pub-1953373847953177~9732881054"
 
 if (admobAppId.isEmpty()) {
     val admobMessage = listOf(

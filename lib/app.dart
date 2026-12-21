@@ -4,6 +4,8 @@ import 'dart:async';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'core/ads/banner_ad_bar.dart';
+import 'core/ads/fullscreen_ads.dart';
 import 'core/config/app_config.dart';
 import 'core/l10n/strings.dart';
 import 'core/theme/app_theme.dart';
@@ -31,6 +33,7 @@ class MileageApp extends StatefulWidget {
 class _MileageAppState extends State<MileageApp>
     with WidgetsBindingObserver {
   bool _resumed = true;
+  DateTime? _backgroundAt;
   late bool _intro = widget.showIntro;
 
   @override
@@ -63,7 +66,16 @@ class _MileageAppState extends State<MileageApp>
     // switched off, not merely unseen.
     final resumed = state == AppLifecycleState.resumed;
     if (resumed != _resumed) setState(() => _resumed = resumed);
-    if (resumed) unawaited(_absorbDrives());
+    if (!resumed) _backgroundAt ??= DateTime.now();
+    if (resumed) {
+      unawaited(_absorbDrives());
+      final away = _backgroundAt == null
+          ? Duration.zero
+          : DateTime.now().difference(_backgroundAt!);
+      _backgroundAt = null;
+      // App-open ad: warm resume only, never cold start.
+      FullscreenAds.maybeShowAppOpen(away);
+    }
   }
 
   @override
@@ -141,7 +153,12 @@ class _RootShellState extends State<RootShell> {
         bottom: false,
         child: IndexedStack(index: _index, children: pages),
       ),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Banner fully above the bottom bar; collapses when unfilled.
+          const BannerAdBar(),
+          NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),
         destinations: [
@@ -169,6 +186,8 @@ class _RootShellState extends State<RootShell> {
             icon: const Icon(Icons.tune_outlined),
             selectedIcon: const Icon(Icons.tune),
             label: s.t('tabSettings'),
+          ),
+          ],
           ),
         ],
       ),

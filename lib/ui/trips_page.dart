@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/ads/native_ad_card.dart';
 import '../core/l10n/bidi.dart';
 import '../core/l10n/digits.dart';
 import '../core/l10n/strings.dart';
@@ -200,6 +201,8 @@ class _TripsPageState extends State<TripsPage> {
               : ListView(
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
                   children: [
+                    // Native ad inside the list, labelled Ad in its layout.
+                    const NativeAdCard(),
                     for (final (dayIndex, entry) in byDay.entries.indexed) ...[
                       Padding(
                         padding: const EdgeInsets.only(top: 14, bottom: 6),
