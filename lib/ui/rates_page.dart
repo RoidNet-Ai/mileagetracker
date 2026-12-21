@@ -232,9 +232,13 @@ class CountryRatePage extends StatelessWidget {
                           for (final tier in entry.value)
                             Text(
                               tier.upTo == null
-                                  ? '${Money.rate(tier.rate, country.currency)} '
-                                      '${s.t('flat', {'unit': unit})}'
-                                  : '${Money.rate(tier.rate, country.currency)} '
+                                  ? '${Money.rate(tier.rate, country.currency, localeCode: s.code)} '
+                                      '${s.t('flat', {
+                                        'unit': country.unit == RateUnit.mile
+                                            ? s.t('flatUnitMile')
+                                            : s.t('flatUnitKm'),
+                                      })}'
+                                  : '${Money.rate(tier.rate, country.currency, localeCode: s.code)} '
                                       '${s.t('firstUpTo', {
                                         'n': s.d(tier.upTo!.toStringAsFixed(0)),
                                         'unit': unit,
@@ -376,33 +380,53 @@ class SourceTile extends StatelessWidget {
   const SourceTile({super.key, required this.source});
   final RateSource source;
 
+  /// The link as a person reads it: host and path, no scheme, one line.
+  /// The tap still opens the full address.
+  static String displayUrl(String url) {
+    var text = url.replaceFirst(RegExp(r'^https?://'), '');
+    if (text.startsWith('www.')) text = text.substring(4);
+    return Uri.decodeComponent(text);
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = Strings.of(context);
     final p = AppPalette.of(context);
+    // Source titles and sentences are English documents. In an Arabic
+    // screen they keep their own left-to-right order instead of being
+    // reordered by the paragraph direction.
+    Widget english(String text, TextStyle? style) => Directionality(
+          textDirection: TextDirection.ltr,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text(text, style: style),
+          ),
+        );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(source.title, style: Theme.of(context).textTheme.titleMedium),
+        english(source.title, Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 2),
-        Text('${source.publisher} · ${source.docRef}',
-            style: Theme.of(context).textTheme.bodySmall),
+        english('${source.publisher} \u00B7 ${source.docRef}',
+            Theme.of(context).textTheme.bodySmall),
         const SizedBox(height: 6),
-        Text(source.establishes, style: Theme.of(context).textTheme.bodyMedium),
+        english(source.establishes, Theme.of(context).textTheme.bodyMedium),
         const SizedBox(height: 6),
         Row(
           children: [
             Expanded(
               child: InkWell(
                 onTap: () => _open(source.url),
-                child: Text(
-                  source.url,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodySmall
-                      ?.copyWith(color: p.route, decoration: TextDecoration.underline),
+                child: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    displayUrl(source.url),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: p.route,
+                        decoration: TextDecoration.underline),
+                  ),
                 ),
               ),
             ),
@@ -423,7 +447,7 @@ class SourcesPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = Strings.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(s.t('sourcesTitle'))),
+      appBar: AppBar(),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
