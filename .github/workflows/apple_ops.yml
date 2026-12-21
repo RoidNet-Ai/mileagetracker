@@ -1,0 +1,36 @@
+name: Apple ops (inspect / fix metadata / submit)
+# Muhammad ordered upload/send 2026-12-21. inspect is read-only; fix
+# verifies/fixes ASC metadata via API with read-back; submit sends ONE
+# combined review submission only when images are complete and placed.
+# Manual signing/certificates are not touched here.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: inspect, fix or submit
+        required: true
+        default: inspect
+        type: choice
+        options: [inspect, fix, submit]
+permissions:
+  contents: read
+concurrency:
+  group: apple-ops
+  cancel-in-progress: false
+jobs:
+  apple:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ASC_KEY_ID: XNCL6YSP92
+      ASC_ISSUER_ID: b2ce6a35-e81a-49bf-8d70-71266b8ae739
+      ASC_BUILD_NUMBER: '3'
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --quiet requests pyjwt cryptography
+      - name: Apple ${{ inputs.mode }}
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          test -n "$ASC_KEY_P8" || { echo "::error::ASC_KEY_P8 empty for this repo"; exit 1; }
+          python3 tools/ios/apple_ops.py "${{ inputs.mode }}"
