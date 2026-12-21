@@ -150,8 +150,9 @@ class _HomePageState extends State<HomePage> {
         c.showMiles(vehicle.countryCode) ? todayKm / kmPerMile : todayKm;
     final todayTotals = c.totalsByCurrency(todayTrips);
 
-    // A tablet has room for both halves at once: the year and the button on
-    // one side, today and the log on the other. A phone keeps the column.
+    // One column at every width. The hero is the screen, and splitting it in
+    // two on a tablet left the year's plate half the width and the road cut
+    // where the column ended.
     final hero = 
         // The year's figure is the screen, not a card on it: one tinted plate
         // from the top edge down, the vehicle and its country inside it, and
@@ -308,28 +309,6 @@ class _HomePageState extends State<HomePage> {
           ),
         );
 
-    if (Wide.of(context)) {
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            flex: 5,
-            child: ListView(
-              padding: EdgeInsets.zero,
-              children: [hero, const SizedBox(height: 24)],
-            ),
-          ),
-          const VerticalDivider(width: 1),
-          Expanded(
-            flex: 5,
-            child: ListView(
-              padding: const EdgeInsets.only(top: 16, bottom: 24),
-              children: [controls],
-            ),
-          ),
-        ],
-      );
-    }
     return ListView(
       padding: EdgeInsets.zero,
       children: [hero, controls],
