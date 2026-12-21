@@ -28,8 +28,17 @@ class IapConfig {
   static const String _androidDefine = String.fromEnvironment('RC_ANDROID_KEY');
   static const String _iosDefine = String.fromEnvironment('RC_IOS_KEY');
 
-  static String get revenueCatApiKeyAndroid => _androidDefine.trim();
-  static String get revenueCatApiKeyIos => _iosDefine.trim();
+  // RevenueCat project projc5b595e9 public SDK keys (safe to commit).
+  static const String _androidPublicKey =
+      'goog_mnLWyktBMjfHHdxkGsWKmcVIBip';
+  static const String _iosPublicKey = 'appl_vBxucoZakKYhRlVlhDFsBBxWCHE';
+
+  static String get revenueCatApiKeyAndroid =>
+      _androidDefine.trim().isNotEmpty
+          ? _androidDefine.trim()
+          : _androidPublicKey;
+  static String get revenueCatApiKeyIos =>
+      _iosDefine.trim().isNotEmpty ? _iosDefine.trim() : _iosPublicKey;
 
   static String get revenueCatApiKey => defaultTargetPlatform == TargetPlatform.iOS
       ? revenueCatApiKeyIos
