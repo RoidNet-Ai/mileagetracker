@@ -23,9 +23,28 @@ class Billing {
 
   static bool get gating => !isPro.value;
 
+  /// A rewarded ad earns one ad-free day. Stored, so it survives a restart.
+  static const String _adFreeKey = 'rewarded_ad_free_until';
+  static DateTime? _adFreeUntil;
+
+  static bool get adsOff =>
+      isPro.value ||
+      (_adFreeUntil != null && DateTime.now().isBefore(_adFreeUntil!));
+
+  static Future<void> grantRewardedAdFreeDay() async {
+    _adFreeUntil = DateTime.now().add(const Duration(hours: 24));
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_adFreeKey, _adFreeUntil!.millisecondsSinceEpoch);
+    debugPrint('Billing: rewarded ad-free until $_adFreeUntil');
+  }
+
   static Future<void> start() async {
     final prefs = await SharedPreferences.getInstance();
     isPro.value = prefs.getBool(_cacheKey) ?? false;
+    final adFreeMs = prefs.getInt(_adFreeKey);
+    if (adFreeMs != null) {
+      _adFreeUntil = DateTime.fromMillisecondsSinceEpoch(adFreeMs);
+    }
     configured = !kIsWeb && IapConfig.revenueCatApiKey.isNotEmpty;
     if (!configured) {
       debugPrint('Billing: unconfigured (no SDK key), gate stays closed');
