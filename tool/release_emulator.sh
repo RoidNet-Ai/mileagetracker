@@ -193,7 +193,7 @@ grep -q "Add a vehicle" "$OUT/ui-02.xml" || { echo "MISSING add vehicle home"; f
 grep -q "Start a trip" "$OUT/ui-04.xml" || grep -q "Start a trip" "$OUT/ui-05.xml" || { echo "MISSING start trip"; fail=1; }
 grep -q "Watch an ad" "$OUT/ui-11.xml" || { echo "MISSING rewarded entry"; fail=1; }
 grep -q "Unlock the whole log" "$OUT/ui-16.xml" || { echo "MISSING paywall"; fail=1; }
-grep -q "One lower price" "$OUT/ui-17.xml" || { echo "MISSING discount offer"; fail=1; }
+grep -q "One lower amount" "$OUT/ui-17.xml" || { echo "MISSING discount offer"; fail=1; }
 grep -q "Email support" "$OUT/ui-19.xml" || { echo "MISSING english email contact"; fail=1; }
 grep -q "تواصل معنا على واتساب" "$OUT/ui-21.xml" || { echo "MISSING arabic whatsapp contact"; fail=1; }
 if grep -qP '[\x{660}-\x{669}]' "$OUT/ui-20.xml" "$OUT/ui-21.xml"; then echo "ARABIC-INDIC DIGITS FOUND"; fail=1; fi
