@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../core/l10n/strings.dart';
 import '../core/theme/app_theme.dart';
 import '../core/util/money.dart';
 import 'motion.dart';
@@ -333,7 +334,8 @@ class TierBar extends StatelessWidget {
                 ),
                 alignment: Alignment.center,
                 child: Text(
-                  Money.rate(tiers[i].rate, currency),
+                  Money.rate(tiers[i].rate, currency,
+                      localeCode: Strings.of(context).code),
                   style: s.labelLarge?.copyWith(
                     color: i == 0 ? p.route : p.inkSoft,
                     fontSize: 13,

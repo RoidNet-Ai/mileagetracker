@@ -8,18 +8,22 @@ import '../l10n/digits.dart';
 class Money {
   Money._();
 
-  static String rate(double rate, String currency) {
+  /// [localeCode] decides the decimal separator: Turkish and German
+  /// write 23,5 with a comma, English and Arabic write 23.5. Digits stay
+  /// Latin in every language.
+  static String rate(double rate, String currency, {String localeCode = 'en'}) {
+    final sep = localeCode == 'tr' || localeCode == 'de' ? ',' : '.';
     switch (currency) {
       case 'USD':
       case 'CAD':
       case 'AUD':
-        return '${_trim(rate * 100)}\u00A2';
+        return '${_trim(rate * 100, sep)}\u00A2';
       case 'GBP':
-        return '${_trim(rate * 100)}p';
+        return '${_trim(rate * 100, sep)}p';
       case 'EUR':
-        return '${rate.toStringAsFixed(2).replaceAll('.', ',')} \u20AC';
+        return '${rate.toStringAsFixed(2).replaceAll('.', sep)} \u20AC';
       default:
-        return '${_trim(rate)} $currency';
+        return '${_trim(rate, sep)} $currency';
     }
   }
 
@@ -82,14 +86,14 @@ class Money {
     }
   }
 
-  static String _trim(double value) {
+  static String _trim(double value, [String sep = '.']) {
     // 0.55 * 100 is 55.00000000000001, which printed as "55.00p". Round the
     // floating point noise away before deciding how many decimals to show.
     final v = double.parse(value.toStringAsFixed(2));
     if (v == v.roundToDouble()) return v.toStringAsFixed(0);
     if ((v * 10) == (v * 10).roundToDouble()) {
-      return v.toStringAsFixed(1);
+      return v.toStringAsFixed(1).replaceAll('.', sep);
     }
-    return v.toStringAsFixed(2);
+    return v.toStringAsFixed(2).replaceAll('.', sep);
   }
 }
