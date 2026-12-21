@@ -59,7 +59,7 @@ const List<RateSource> allSources = [
     docRef: 'Announcement 2026-11, modifying Notice 2026-10',
     retrievedOn: _retrieved,
     establishes:
-        'The 2026 business rate rises from 72.5 to 76 cents a mile for travel on or after 1 July 2026, because of fuel prices; medical and moving rise from 20.5 to 23.5 cents.',
+        'The 2026 business rate rises from 72.5 to 76 cents a mile for travel on or after 1 July 2026, because of fuel costs; medical and moving rise from 20.5 to 23.5 cents.',
   ),
 
   // United Kingdom
@@ -226,7 +226,7 @@ const List<RateSource> allSources = [
     retrievedOn: _readToday,
     language: 'tr',
     establishes:
-        'For 2026: 70% of the running expenses of a passenger car is deductible, monthly rent is deductible up to 46,000 lira excluding VAT, and the depreciation base is capped at 1,380,000 and 2,600,000 lira.',
+        'For 2026: 70% of the running expenses of a passenger car can be claimed, monthly rent can be claimed up to 46,000 lira excluding VAT, and the depreciation base is capped at 1,380,000 and 2,600,000 lira.',
   ),
   RateSource(
     id: 'gvk_40_68',
@@ -237,7 +237,7 @@ const List<RateSource> allSources = [
     retrievedOn: _readToday,
     language: 'tr',
     establishes:
-        'Vehicle expenses are deductible for commercial and professional earnings only within the limits the law sets for passenger cars.',
+        'Vehicle expenses can be claimed for commercial and professional earnings only within the limits the law sets for passenger cars.',
   ),
 ];
 
