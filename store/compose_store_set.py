@@ -35,13 +35,13 @@ CAPTIONS = {
         "en-US": ("Log a trip in two taps", "Start when you set off, stop when you park"),
         "ar-SA": ("سجّل الرحلة بلمستين", "ابدأ عند الانطلاق وأوقف عند الوصول"),
         "tr-TR": ("İki dokunuşta sefer kaydı", "Yola çıkınca başlat, park edince durdur"),
-        "de-DE": ("Fahrt in zwei Tipps erfassen", "Start beim Losfahren, Stopp beim Parken"),
+        "de-DE": ("Fahrt in zwei Schritten erfassen", "Start beim Losfahren, Stopp beim Parken"),
     },
     "02": {
         "en-US": ("Every trip in one log", "Distance, client and purpose"),
         "ar-SA": ("كل رحلة في سجل واحد", "المسافة والعميل والغرض"),
         "tr-TR": ("Bütün seferler tek kayıtta", "Mesafe, müşteri ve amaç"),
-        "de-DE": ("Alle Fahrten in einem Log", "Strecke, Kunde und Zweck"),
+        "de-DE": ("Alle Fahrten in einer Liste", "Strecke, Kunde und Zweck"),
     },
     "03": {
         "en-US": ("Fix a trip in seconds", "Purpose, distance and a photo of the odometer"),
@@ -65,7 +65,7 @@ CAPTIONS = {
         "en-US": ("The source, in the open", "No rate without its citation"),
         "ar-SA": ("المصدر ظاهر", "لا سعر بلا مرجعه"),
         "tr-TR": ("Kaynak açıkta", "Kaynaksız oran yok"),
-        "de-DE": ("Die Quelle offen", "Kein Satz ohne Beleg"),
+        "de-DE": ("Der Beleg liegt offen", "Kein Satz ohne Quelle"),
     },
     "07": {
         "en-US": ("A report for any client", "CSV and PDF, any date range"),
@@ -77,7 +77,7 @@ CAPTIONS = {
         "en-US": ("One log per vehicle", "Each vehicle keeps its country's rate"),
         "ar-SA": ("سجل لكل مركبة", "كل مركبة بسعر بلدها"),
         "tr-TR": ("Her araç için ayrı kayıt", "Her araç kendi ülkesinin oranıyla"),
-        "de-DE": ("Ein Log je Fahrzeug", "Jedes Fahrzeug mit dem Satz seines Landes"),
+        "de-DE": ("Ein Fahrtenbuch je Fahrzeug", "Jedes Fahrzeug mit dem Satz seines Landes"),
     },
     "09": {
         "en-US": ("Saved with the odometer", "A photo beside the reading"),
@@ -89,7 +89,7 @@ CAPTIONS = {
         "en-US": ("Ready when you set off", "One tap starts the clock"),
         "ar-SA": ("جاهز متى انطلقت", "لمسة واحدة تشغّل الساعة"),
         "tr-TR": ("Siz hazır olunca", "Tek dokunuş sayacı başlatır"),
-        "de-DE": ("Bereit, wenn Sie losfahren", "Ein Tipp startet die Uhr"),
+        "de-DE": ("Bereit, wenn Sie losfahren", "Ein Fingertipp startet die Uhr"),
     },
 }
 
