@@ -8,7 +8,6 @@ import 'package:mileagetracker/app.dart';
 import 'package:mileagetracker/data/models.dart';
 import 'package:mileagetracker/data/providers.dart';
 import 'package:mileagetracker/data/store.dart';
-import 'package:mileagetracker/ui/trips_page.dart';
 
 /// Captures the actual trip row for visual inspection. This only checks Flutter
 /// presentation and does not stand in for an Android tracking test.
