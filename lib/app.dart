@@ -17,6 +17,7 @@ import 'ui/rates_page.dart';
 import 'ui/reports_page.dart';
 import 'ui/settings_page.dart';
 import 'ui/trips_page.dart';
+import 'ui/wide.dart';
 
 class MileageApp extends StatefulWidget {
   const MileageApp({super.key, required this.controller, this.showIntro = false});
@@ -148,6 +149,61 @@ class _RootShellState extends State<RootShell> {
       ReportsPage(),
       SettingsPage(),
     ];
+    // A tablet gets a rail: the tabs down the left edge, the page beside
+    // them, and the whole width of the screen for the page itself. A phone
+    // keeps the bar along the bottom.
+    final wide = Wide.of(context);
+    if (wide) {
+      return Scaffold(
+        body: SafeArea(
+          bottom: false,
+          child: Row(
+            children: [
+              NavigationRail(
+                selectedIndex: _index,
+                onDestinationSelected: (i) => setState(() => _index = i),
+                labelType: NavigationRailLabelType.all,
+                destinations: [
+                  NavigationRailDestination(
+                    icon: const Icon(Icons.play_circle_outline),
+                    selectedIcon: const Icon(Icons.play_circle),
+                    label: Text(s.t('tabDrive')),
+                  ),
+                  NavigationRailDestination(
+                    icon: const Icon(Icons.receipt_long_outlined),
+                    selectedIcon: const Icon(Icons.receipt_long),
+                    label: Text(s.t('tabTrips')),
+                  ),
+                  NavigationRailDestination(
+                    icon: const Icon(Icons.gavel_outlined),
+                    selectedIcon: const Icon(Icons.gavel),
+                    label: Text(s.t('tabRates')),
+                  ),
+                  NavigationRailDestination(
+                    icon: const Icon(Icons.table_chart_outlined),
+                    selectedIcon: const Icon(Icons.table_chart),
+                    label: Text(s.t('tabReports')),
+                  ),
+                  NavigationRailDestination(
+                    icon: const Icon(Icons.tune_outlined),
+                    selectedIcon: const Icon(Icons.tune),
+                    label: Text(s.t('tabSettings')),
+                  ),
+                ],
+              ),
+              const VerticalDivider(width: 1),
+              Expanded(
+                child: Wide.pageColumn(
+                  context,
+                  child: IndexedStack(index: _index, children: pages),
+                ),
+              ),
+            ],
+          ),
+        ),
+        bottomNavigationBar: const BannerAdBar(),
+      );
+    }
     return Scaffold(
       body: SafeArea(
         bottom: false,

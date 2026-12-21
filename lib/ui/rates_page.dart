@@ -10,6 +10,7 @@ import '../core/util/money.dart';
 import '../rates/sources.dart';
 import 'artwork.dart';
 import 'widgets.dart';
+import 'wide.dart';
 
 class RatesPage extends StatelessWidget {
   const RatesPage({super.key});
@@ -27,10 +28,30 @@ class RatesPage extends StatelessWidget {
         const SizedBox(height: 8),
         Text(s.t('sourcesIntro'), style: Theme.of(context).textTheme.bodyMedium),
         const SizedBox(height: 16),
-        for (final country in allCountries) ...[
-          _CountryCard(country: country, today: now),
-          const SizedBox(height: 12),
-        ],
+        // A tablet reads the countries in two columns, so the list fills the
+        // screen instead of running down one narrow strip of it.
+        if (Wide.of(context))
+          LayoutBuilder(
+            builder: (context, box) {
+              final w = (box.maxWidth - 12) / 2;
+              return Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  for (final country in allCountries)
+                    SizedBox(
+                      width: w,
+                      child: _CountryCard(country: country, today: now),
+                    ),
+                ],
+              );
+            },
+          )
+        else
+          for (final country in allCountries) ...[
+            _CountryCard(country: country, today: now),
+            const SizedBox(height: 12),
+          ],
         const SizedBox(height: 6),
         SizedBox(
           width: double.infinity,

@@ -21,6 +21,7 @@ import 'motion.dart';
 import 'trips_page.dart';
 import 'vehicle_dialog.dart';
 import 'widgets.dart';
+import 'wide.dart';
 
 /// The one screen that has to be fast: the year's figure at the top, one
 /// button to start, one to stop, and the odometer either time.
@@ -73,10 +74,9 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _stop(AppController c, Trip trip) async {
-    final saved = await showModalBottomSheet<Trip>(
-      context: context,
+    final saved = await showAppSheet<Trip>(
+      context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (_) => SaveTripSheet(trip: trip),
     );
     if (saved != null && mounted) {
@@ -150,10 +150,9 @@ class _HomePageState extends State<HomePage> {
         c.showMiles(vehicle.countryCode) ? todayKm / kmPerMile : todayKm;
     final todayTotals = c.totalsByCurrency(todayTrips);
 
-    // The hero runs edge to edge; everything else keeps the page margin.
-    return ListView(
-      padding: EdgeInsets.zero,
-      children: [
+    // A tablet has room for both halves at once: the year and the button on
+    // one side, today and the log on the other. A phone keeps the column.
+    final hero = 
         // The year's figure is the screen, not a card on it: one tinted plate
         // from the top edge down, the vehicle and its country inside it, and
         // the road closing it at the bottom. Everything below sits on paper.
@@ -205,7 +204,9 @@ class _HomePageState extends State<HomePage> {
               ),
             ],
           ),
-        ),
+        );
+
+    final controls = 
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Column(
@@ -305,8 +306,33 @@ class _HomePageState extends State<HomePage> {
         const SizedBox(height: 24),
             ],
           ),
-        ),
-      ],
+        );
+
+    if (Wide.of(context)) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            flex: 5,
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: [hero, const SizedBox(height: 24)],
+            ),
+          ),
+          const VerticalDivider(width: 1),
+          Expanded(
+            flex: 5,
+            child: ListView(
+              padding: const EdgeInsets.only(top: 16, bottom: 24),
+              children: [controls],
+            ),
+          ),
+        ],
+      );
+    }
+    return ListView(
+      padding: EdgeInsets.zero,
+      children: [hero, controls],
     );
   }
 

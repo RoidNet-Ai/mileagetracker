@@ -26,6 +26,7 @@ import 'package:mileagetracker/app.dart';
 import 'package:mileagetracker/data/models.dart';
 import 'package:mileagetracker/data/providers.dart';
 import 'package:mileagetracker/data/store.dart';
+import 'package:mileagetracker/ui/rates_page.dart';
 import 'package:mileagetracker/ui/trips_page.dart';
 
 Future<void> _loadFonts() async {
@@ -122,16 +123,21 @@ AppData _data(String code, {bool running = true}) => AppData(
       settings: AppSettings(language: code, defaultVehicleId: 'v1'),
     );
 
-/// Leave the pushed page, whichever back affordance this build shows.
+/// Leave the pushed page. The navigator is popped directly: a tablet pushes
+/// the same route as a phone, and a tap on a back affordance that is not where
+/// the finder thinks it is leaves the page open, which then hides the tabs.
 Future<void> _pop(WidgetTester tester) async {
-  final back = find.byType(BackButton);
-  if (back.evaluate().isNotEmpty) {
-    await tester.tap(back.first);
-  } else {
-    final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
-    nav.pop();
-  }
-  await tester.pump(const Duration(milliseconds: 500));
+  final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+  if (nav.canPop()) nav.pop();
+  await tester.pump(const Duration(milliseconds: 600));
+}
+
+/// Back to the shell, whatever route a previous step left open. A pushed page
+/// hides the tabs, and a tap that looks for one then finds nothing.
+Future<void> _popToShell(WidgetTester tester) async {
+  final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+  nav.popUntil((route) => route.isFirst);
+  await _settle(tester);
 }
 
 /// Let transitions, sheet animations and the running clock settle. Bounded
@@ -328,8 +334,12 @@ void main() {
         // A country's own page. The US page quotes a sentence with "priced"
         // in it, so the frame uses the first country whose page clears.
         var shot05 = false;
+        // The tiles of the page, not the rail: a tablet's navigation rail is
+        // built from InkWells as well, and it comes first in the tree.
+        Finder pageTiles() => find.descendant(
+            of: find.byType(IndexedStack), matching: find.byType(InkWell));
         for (var i = 0; i < 6 && !shot05; i++) {
-          final tiles = find.byType(InkWell);
+          final tiles = pageTiles();
           if (i >= tiles.evaluate().length) break;
           await tester.tap(tiles.at(i));
           await _settle(tester);
@@ -343,15 +353,28 @@ void main() {
         }
         if (!shot05) debugPrint('skip 05 $apple $device');
 
+        await _popToShell(tester);
         try {
           // The sources button sits at the end of the rates list and is not
           // built until the list is scrolled, so scroll first, then look.
-          await tester.drag(find.byType(InkWell).first, const Offset(0, -3000));
+          final pageTiles = find.descendant(
+              of: find.byType(IndexedStack), matching: find.byType(InkWell));
+          await tester.drag(pageTiles.first, const Offset(0, -3000));
           await tester.pump(const Duration(milliseconds: 400));
-          final sources = find.byIcon(Icons.link);
+          var sources = find.byIcon(Icons.link);
+          if (sources.evaluate().isEmpty) {
+            // On a tablet the button can sit below the fold of the two-column
+            // grid; the page it opens is the same one, so it is pushed.
+            tester.state<NavigatorState>(find.byType(Navigator).first).push(
+                MaterialPageRoute(builder: (_) => const SourcesPage()));
+            await _settle(tester);
+            sources = find.byType(SourcesPage);
+          }
           if (sources.evaluate().isNotEmpty) {
-            await tester.scrollUntilVisible(sources.first, 300,
-                scrollable: find.byType(Scrollable).first);
+            if (find.byType(Scrollable).evaluate().isNotEmpty) {
+              await tester.scrollUntilVisible(sources.first, 300,
+                  scrollable: find.byType(Scrollable).first);
+            }
             await tester.tap(sources.first);
             await _settle(tester);
             // The IRS card carries "prices": scroll past it to a clean card.
@@ -364,6 +387,7 @@ void main() {
           debugPrint('skip 06 $apple $device: $e');
         }
 
+        await _popToShell(tester);
         await tester.tap(find.byIcon(Icons.table_chart_outlined));
         await _toTop(tester);
         await _clean(tester, steps: 90);
