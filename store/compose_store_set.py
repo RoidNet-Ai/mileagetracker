@@ -80,10 +80,10 @@ CAPTIONS = {
         "de-DE": ("Ein Fahrtenbuch je Fahrzeug", "Jedes Fahrzeug mit dem Satz seines Landes"),
     },
     "09": {
-        "en-US": ("Save the trip when you park", "Readings, purpose and the odometer photo"),
-        "ar-SA": ("احفظ الرحلة عند الوصول", "القراءات والغرض وصورة العداد"),
-        "tr-TR": ("Park edince seferi kaydet", "Okumalar, amaç ve kilometre fotoğrafı"),
-        "de-DE": ("Beim Parken die Fahrt speichern", "Werte, Zweck und Tacho-Foto"),
+        "en-US": ("Save the trip when you park", "Readings, purpose and destination"),
+        "ar-SA": ("احفظ الرحلة عند الوصول", "القراءات والغرض والوجهة"),
+        "tr-TR": ("Park edince seferi kaydet", "Okumalar, amaç ve varış yeri"),
+        "de-DE": ("Beim Parken die Fahrt speichern", "Werte, Zweck und Ziel"),
     },
     "10": {
         "en-US": ("Your year at a glance", "Distance, deduction and the total so far"),
