@@ -245,7 +245,6 @@ Iterable<(String, Rect)> _visibleTexts(WidgetTester tester) sync* {
   final h = tester.view.physicalSize.height / tester.view.devicePixelRatio;
   final hidden = _hiddenTabs(tester);
   for (final el in find.byType(Text).evaluate()) {
-    if (hidden.contains(el)) continue;
     final box = el.renderObject;
     if (box is! RenderBox || !box.attached || !box.hasSize) continue;
     final rect = box.localToGlobal(Offset.zero) & box.size;
@@ -372,12 +371,22 @@ Future<void> _nudge(WidgetTester tester, {double step = 24}) async {
 /// sheet's list or a hidden tab's list is not mistaken for it.
 ScrollPosition? _pageScroll(WidgetTester tester) {
   ScrollPosition? best;
+  ScrollPosition? inSheet;
   for (final st in tester.stateList<ScrollableState>(find.byType(Scrollable))) {
     final p = st.position;
     if (p.axis != Axis.vertical) continue;
+    final el = st.context as Element;
+    if (_belongsToOccluder(el)) {
+      // The sheet or dialog has a list of its own; scrolling it does not move
+      // the page whose rows are measured against the sheet's edge.
+      if (inSheet == null || p.maxScrollExtent > inSheet.maxScrollExtent) {
+        inSheet = p;
+      }
+      continue;
+    }
     if (best == null || p.maxScrollExtent > best.maxScrollExtent) best = p;
   }
-  return best;
+  return best ?? inSheet;
 }
 
 /// Back to the top of the page, so the frame is shot from the state a person
@@ -394,6 +403,15 @@ Future<bool> _clean(WidgetTester tester, {int steps = 60, double step = 24}) asy
     final p = _problems(tester);
     if (p.banned.isEmpty && p.cut.isEmpty) return true;
     await _nudge(tester, step: step);
+  }
+  // A coarse step lands on a row boundary only by luck: the pass could scroll
+  // past the one position where a row clears the edge. Fine steps finish the
+  // job instead of reporting a frame that is one nudge away from clean.
+  for (var i = 0; i < 14; i++) {
+    await _settle(tester);
+    final p = _problems(tester);
+    if (p.banned.isEmpty && p.cut.isEmpty) return true;
+    await _nudge(tester, step: 3);
   }
   return false;
 }
@@ -494,10 +512,16 @@ void main() {
         await _settle(tester);
         final rows = find.byType(TripRow);
         if (rows.evaluate().isNotEmpty) {
+          // The page behind the sheet is what a cut row is measured against, so
+          // it is cleaned before the sheet opens. Scrolling with the sheet up
+          // moved the sheet's own list and left the page where it was.
+          await _clean(tester, steps: 90);
           await tester.tap(rows.at(rows.evaluate().length > 1 ? 1 : 0),
               warnIfMissed: true);
           await _settle(tester);
-          await _clean(tester, steps: 8, step: 16);
+          // The sheet covers most of the page; what is left above its edge must
+          // not be a sliced row, so the page behind is scrolled clear of it.
+          await _clean(tester, steps: 120, step: 8);
           await shoot('03');
           // The editor is a bottom sheet, not a route: dismiss it by tapping
           // the barrier above it, not with a back button that does not exist.
@@ -523,7 +547,8 @@ void main() {
           await tester.tap(tiles.at(i));
           await _settle(tester);
           await _clean(tester, steps: 40, step: 24);
-          if (_problems(tester).banned.isEmpty) {
+          final clean = _problems(tester);
+          if (clean.banned.isEmpty && clean.cut.isEmpty) {
             await shoot('05');
             shot05 = true;
           }
@@ -577,10 +602,11 @@ void main() {
         await tester.tap(find.byIcon(Icons.play_circle_outline));
         await _settle(tester);
         try {
+          await _clean(tester, steps: 90);
           await tester.tap(find.byIcon(Icons.swap_horiz).first);
           await _settle(tester);
-          // A sheet is short and already in view: no scrolling pass, which
-          // would drag the sheet closed instead of moving a list.
+          // The page behind the sheet is what a cut row is measured against.
+          await _clean(tester, steps: 120, step: 8);
           await shoot('08');
           await tester.tapAt(const Offset(5, 5));
           await _settle(tester);
@@ -592,8 +618,10 @@ void main() {
         try {
           final stop = find.byIcon(Icons.stop_rounded);
           if (stop.evaluate().isNotEmpty) {
+            await _clean(tester, steps: 90);
             await tester.tap(stop.first);
             await _settle(tester);
+            await _clean(tester, steps: 120, step: 8);
             await shoot('09');
             await tester.tapAt(const Offset(5, 5));
             await _settle(tester);
