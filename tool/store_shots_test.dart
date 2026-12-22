@@ -396,6 +396,23 @@ Future<void> _toTop(WidgetTester tester) async {
   await _settle(tester);
 }
 
+/// Sweep the whole scroll range in small steps and stop at the first position
+/// that is clean. `_clean` walks forward from wherever the page happens to be
+/// and can step over the only position where a gap between two cards covers the
+/// sheet's edge; this pass cannot.
+Future<bool> _seekClean(WidgetTester tester) async {
+  final pos = _pageScroll(tester);
+  if (pos == null) return false;
+  final max = pos.maxScrollExtent;
+  for (var x = 0.0; x <= max; x += 2) {
+    pos.jumpTo(x);
+    await tester.pump(const Duration(milliseconds: 40));
+    final p = _problems(tester);
+    if (p.banned.isEmpty && p.cut.isEmpty) return true;
+  }
+  return false;
+}
+
 /// Scroll until the screen is clean: no banned word, no cut row.
 Future<bool> _clean(WidgetTester tester, {int steps = 60, double step = 24}) async {
   for (var i = 0; i <= steps; i++) {
@@ -499,7 +516,10 @@ void main() {
         // different screen; no screen is shot twice.
         await tester.tap(find.byIcon(Icons.receipt_long_outlined));
         await _toTop(tester);
-        await _clean(tester, steps: 90);
+        // The log ends with a row sliced at the viewport edge; a forward walk
+        // can step over the one position where it clears, so the whole range is
+        // swept.
+        await _seekClean(tester);
         await shoot('02');
 
         // The trip editor, opened from a trip row (the sheet at the top of the
@@ -521,7 +541,7 @@ void main() {
           await _settle(tester);
           // The sheet covers most of the page; what is left above its edge must
           // not be a sliced row, so the page behind is scrolled clear of it.
-          await _clean(tester, steps: 120, step: 8);
+          await _seekClean(tester);
           await shoot('03');
           // The editor is a bottom sheet, not a route: dismiss it by tapping
           // the barrier above it, not with a back button that does not exist.
@@ -606,7 +626,7 @@ void main() {
           await tester.tap(find.byIcon(Icons.swap_horiz).first);
           await _settle(tester);
           // The page behind the sheet is what a cut row is measured against.
-          await _clean(tester, steps: 120, step: 8);
+          await _seekClean(tester);
           await shoot('08');
           await tester.tapAt(const Offset(5, 5));
           await _settle(tester);
@@ -621,7 +641,7 @@ void main() {
             await _clean(tester, steps: 90);
             await tester.tap(stop.first);
             await _settle(tester);
-            await _clean(tester, steps: 120, step: 8);
+            await _seekClean(tester);
             await shoot('09');
             await tester.tapAt(const Offset(5, 5));
             await _settle(tester);
