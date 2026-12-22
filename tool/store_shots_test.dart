@@ -312,6 +312,12 @@ Rect? _viewport(WidgetTester tester) {
     find.byType(ListTile),
   ]) {
     for (final el in finder.evaluate()) {
+      // A destination inside the tab bar is itself an InkWell, and it straddles
+      // the bar's own top edge, so measuring it reported every frame as cut by
+      // the bar at the same y no matter where the list had scrolled. The bars,
+      // the sheet and the dialog are the things that cut a page; their own
+      // children are not page content.
+      if (_belongsToOccluder(el)) continue;
       final box = el.renderObject;
       if (box is! RenderBox || !box.attached || !box.hasSize) continue;
       final r = box.localToGlobal(Offset.zero) & box.size;
@@ -352,18 +358,32 @@ Rect? _viewport(WidgetTester tester) {
 /// needed a scroll to clear was therefore reported as un-clearable, and the
 /// frame was written with the row still under the bar.
 Future<void> _nudge(WidgetTester tester, {double step = 24}) async {
-  final size = tester.view.physicalSize / tester.view.devicePixelRatio;
-  await tester.dragFrom(Offset(size.width / 2, size.height * 0.45),
-      Offset(0, -step), touchSlopY: 0);
+  // Driven through the scroll position, not through a gesture. A drag starts on
+  // whatever is under the middle of the page, and a page whose middle is a card
+  // with its own gesture kept its scroll at 0 through ninety nudges: the pass
+  // reported every row under the bar as un-clearable because it never moved.
+  final pos = _pageScroll(tester);
+  if (pos == null) return;
+  pos.jumpTo((pos.pixels + step).clamp(0.0, pos.maxScrollExtent));
   await tester.pump(const Duration(milliseconds: 60));
+}
+
+/// The vertical scroll the page itself uses: the largest one on screen, so a
+/// sheet's list or a hidden tab's list is not mistaken for it.
+ScrollPosition? _pageScroll(WidgetTester tester) {
+  ScrollPosition? best;
+  for (final st in tester.stateList<ScrollableState>(find.byType(Scrollable))) {
+    final p = st.position;
+    if (p.axis != Axis.vertical) continue;
+    if (best == null || p.maxScrollExtent > best.maxScrollExtent) best = p;
+  }
+  return best;
 }
 
 /// Back to the top of the page, so the frame is shot from the state a person
 /// sees when they open the tab, not from wherever the clean pass left it.
 Future<void> _toTop(WidgetTester tester) async {
-  final size = tester.view.physicalSize / tester.view.devicePixelRatio;
-  await tester.dragFrom(Offset(size.width / 2, size.height * 0.45),
-      const Offset(0, 2400));
+  _pageScroll(tester)?.jumpTo(0);
   await _settle(tester);
 }
 
