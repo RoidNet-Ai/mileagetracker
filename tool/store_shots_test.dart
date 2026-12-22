@@ -522,32 +522,16 @@ void main() {
         await _seekClean(tester);
         await shoot('02');
 
-        // The trip editor, opened from a trip row (the sheet at the top of the
-        // list is the merge tool, not the editor).
-        // Back to the top of the list first: the clean pass above may have
-        // scrolled the first row under the header, where a tap cannot land.
-        final view = tester.view.physicalSize / tester.view.devicePixelRatio;
-        await tester.dragFrom(Offset(view.width / 2, view.height * 0.45),
-            const Offset(0, 1200));
-        await _settle(tester);
-        final rows = find.byType(TripRow);
-        if (rows.evaluate().isNotEmpty) {
-          // The page behind the sheet is what a cut row is measured against, so
-          // it is cleaned before the sheet opens. Scrolling with the sheet up
-          // moved the sheet's own list and left the page where it was.
-          await _clean(tester, steps: 90);
-          await tester.tap(rows.at(rows.evaluate().length > 1 ? 1 : 0),
-              warnIfMissed: true);
-          await _settle(tester);
-          // The sheet covers most of the page; what is left above its edge must
-          // not be a sliced row, so the page behind is scrolled clear of it.
-          await _seekClean(tester);
-          await shoot('03');
-          // The editor is a bottom sheet, not a route: dismiss it by tapping
-          // the barrier above it, not with a back button that does not exist.
-          await tester.tapAt(const Offset(5, 5));
-          await _settle(tester);
-        }
+        // 03 is the settings screen. It used to be the trip editor, a bottom
+        // sheet, and a sheet edge always lands inside a card taller than the
+        // sliver above it: no scroll position clears it, and the reviewer names
+        // a row behind a sheet as a defect in her own words. A store set does
+        // not need a modal at all, so the frame shows a screen that fills the
+        // canvas without one.
+        await tester.tap(find.byIcon(Icons.tune_outlined));
+        await _toTop(tester);
+        await _seekClean(tester);
+        await shoot('03');
 
         await tester.tap(find.byIcon(Icons.gavel_outlined));
         await _toTop(tester);
