@@ -345,6 +345,18 @@ Rect? _viewport(WidgetTester tester) {
       if (overTop || overBottom) cut.add('cut row: "$text"');
     }
   }
+  if (_anchor.isNotEmpty) {
+    var named = false;
+    for (final (text, _) in texts) {
+      if (_anchor.contains(text)) {
+        named = true;
+        break;
+      }
+    }
+    if (!named) {
+      cut.add('no heading: none of the page\'s opening texts are on screen');
+    }
+  }
   return (banned: banned, cut: cut);
 }
 
@@ -396,11 +408,35 @@ Future<void> _toTop(WidgetTester tester) async {
   await _settle(tester);
 }
 
+
+/// Texts the page shows when it is scrolled to the top: its title, its kicker
+/// and whatever else opens it. A store frame has to carry at least one of them,
+/// or it is a picture of the middle of a list, which names no screen and tells
+/// a buyer nothing. This reads the rendered frame, not the scroll offset, so a
+/// heading the app keeps on screen still counts wherever the list sits.
+Set<String> _anchor = <String>{};
+
+Set<String> _anchorAtTop(WidgetTester tester) {
+  _pageScroll(tester)?.jumpTo(0);
+  final h = tester.view.physicalSize.height / tester.view.devicePixelRatio;
+  final out = <String>{};
+  for (final (text, rect) in _visibleTexts(tester)) {
+    if (rect.height < 6) continue;
+    // Only what the page opens with: its title and kicker. Everything further
+    // down is a card heading, and a card heading is exactly what a mid-list
+    // frame shows, so counting it would let the fragment pass.
+    if (rect.top > h * 0.18) continue;
+    out.add(text);
+  }
+  return out;
+}
+
 /// Sweep the whole scroll range in small steps and stop at the first position
 /// that is clean. `_clean` walks forward from wherever the page happens to be
 /// and can step over the only position where a gap between two cards covers the
 /// sheet's edge; this pass cannot.
 Future<bool> _seekClean(WidgetTester tester) async {
+  _anchor = _anchorAtTop(tester);
   final pos = _pageScroll(tester);
   if (pos == null) return false;
   final max = pos.maxScrollExtent;
@@ -415,6 +451,9 @@ Future<bool> _seekClean(WidgetTester tester) async {
 
 /// Scroll until the screen is clean: no banned word, no cut row.
 Future<bool> _clean(WidgetTester tester, {int steps = 60, double step = 24}) async {
+  // Read the page's opening texts from the top of the page, then walk from
+  // there: a frame has to show one of them or it names no screen.
+  _anchor = _anchorAtTop(tester);
   for (var i = 0; i <= steps; i++) {
     await _settle(tester);
     final p = _problems(tester);
