@@ -12,8 +12,13 @@
 // until the words are out of view; if no scroll position clears it, the frame
 // is not written and the run says which screen failed.
 //
-// The list itself is also checked: a row left half-covered by the bottom bar is
-// a cut row, so the same scroll pass moves it clear.
+// The list itself is also checked, against everything that can hide it: the
+// tab bar, the banner above it, the app bar, the rail on a tablet, and any open
+// sheet or dialog. Text that runs under one of those is a cut row, the same as
+// a row cut by the edge of the list, and the frame is not written. Measuring
+// only against the scroll viewport let 48 frames ship with a row half-hidden by
+// the tab bar: the viewport ends above the bar, so the check could not see the
+// edge it needed to see.
 
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -23,11 +28,13 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mileagetracker/app.dart';
+import 'package:mileagetracker/core/ads/banner_ad_bar.dart';
 import 'package:mileagetracker/data/models.dart';
 import 'package:mileagetracker/data/providers.dart';
 import 'package:mileagetracker/data/store.dart';
 import 'package:mileagetracker/ui/rates_page.dart';
 import 'package:mileagetracker/ui/trips_page.dart';
+import 'package:mileagetracker/ui/widgets.dart';
 
 Future<void> _loadFonts() async {
   final fonts = {
@@ -167,9 +174,78 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
+/// Elements that are laid out but not painted: the tabs an IndexedStack is not
+/// showing. Their text has coordinates like the visible tab's, so counting them
+/// would report rows nobody can see.
+Set<Element> _hiddenTabs(WidgetTester tester) {
+  final hidden = <Element>{};
+  void collect(Element e) {
+    hidden.add(e);
+    e.visitChildren(collect);
+  }
+
+  for (final el in find.byType(IndexedStack).evaluate()) {
+    final stack = el.widget as IndexedStack;
+    final kids = <Element>[];
+    el.visitChildren(kids.add);
+    for (var i = 0; i < kids.length; i++) {
+      if (i == (stack.index ?? 0)) continue;
+      collect(kids[i]);
+    }
+  }
+  return hidden;
+}
+
+/// Everything that can sit on top of a page and hide the bottom or the top of
+/// what is under it. A row whose ink runs under one of these is a cut row.
+List<(String, Rect)> _occluders(WidgetTester tester) {
+  final out = <(String, Rect)>[];
+  void take(String name, Finder finder) {
+    for (final el in finder.evaluate()) {
+      final box = el.renderObject;
+      if (box is! RenderBox || !box.attached || !box.hasSize) continue;
+      final r = box.localToGlobal(Offset.zero) & box.size;
+      if (r.width < 2 || r.height < 2) continue;
+      out.add((name, r));
+    }
+  }
+
+  take('tab bar', find.byType(NavigationBar));
+  take('bottom banner', find.byType(BannerAdBar));
+  take('app bar', find.byType(AppBar));
+  take('rail', find.byType(NavigationRail));
+  take('sheet', find.byType(BottomSheet));
+  take('dialog', find.byType(AlertDialog));
+  take('dialog', find.byType(Dialog));
+  return out;
+}
+
+/// True when this text belongs to the bar, the sheet or the dialog itself:
+/// a tab label inside the tab bar is not a cut row.
+bool _belongsToOccluder(Element el) {
+  var owned = false;
+  el.visitAncestorElements((a) {
+    final w = a.widget;
+    if (w is NavigationBar ||
+        w is BannerAdBar ||
+        w is AppBar ||
+        w is NavigationRail ||
+        w is BottomSheet ||
+        w is AlertDialog ||
+        w is Dialog) {
+      owned = true;
+      return false;
+    }
+    return true;
+  });
+  return owned;
+}
+
 Iterable<(String, Rect)> _visibleTexts(WidgetTester tester) sync* {
   final h = tester.view.physicalSize.height / tester.view.devicePixelRatio;
+  final hidden = _hiddenTabs(tester);
   for (final el in find.byType(Text).evaluate()) {
+    if (hidden.contains(el)) continue;
     final box = el.renderObject;
     if (box is! RenderBox || !box.attached || !box.hasSize) continue;
     final rect = box.localToGlobal(Offset.zero) & box.size;
@@ -202,7 +278,58 @@ Rect? _viewport(WidgetTester tester) {
   final banned = <String>[];
   final cut = <String>[];
   final vp = _viewport(tester);
-  for (final (text, rect) in _visibleTexts(tester)) {
+  final occluders = _occluders(tester);
+  final texts = _visibleTexts(tester).toList();
+  for (final el in find.byType(Text).evaluate()) {
+    final data = (el.widget as Text).data;
+    if (data == null || data.trim().isEmpty) continue;
+    if (_belongsToOccluder(el)) continue;
+    final box = el.renderObject;
+    if (box is! RenderBox || !box.attached || !box.hasSize) continue;
+    final rect = box.localToGlobal(Offset.zero) & box.size;
+    for (final (name, r) in occluders) {
+      // Only a line of text that straddles the edge of the band is cut: part of
+      // it shows and part of it does not. Text wholly inside the band is hidden
+      // behind the bar or the sheet and nobody can see it, so it is not a cut
+      // row; text wholly outside is clear.
+      final acrossTop = rect.top < r.top - 1 && rect.bottom > r.top + 1;
+      final acrossBottom = rect.top < r.bottom - 1 && rect.bottom > r.bottom + 1;
+      if (acrossTop || acrossBottom) {
+        cut.add('cut by $name: "$data"');
+        break;
+      }
+    }
+  }
+  // A card or a trip row can be cut without any of its text straddling the
+  // edge: the card's own top shows above the bar while its body sits behind it.
+  // The reviewer rejects that too, so the boxes are measured as well as the ink.
+  final boxes = <Rect>[];
+  for (final finder in [
+    find.byType(Card),
+    find.byType(TripRow),
+    find.byType(SectionCard),
+    find.byType(InkWell),
+    find.byType(ListTile),
+  ]) {
+    for (final el in finder.evaluate()) {
+      final box = el.renderObject;
+      if (box is! RenderBox || !box.attached || !box.hasSize) continue;
+      final r = box.localToGlobal(Offset.zero) & box.size;
+      if (r.width < 8 || r.height < 8) continue;
+      boxes.add(r);
+    }
+  }
+  for (final r in boxes) {
+    for (final (name, o) in occluders) {
+      final acrossTop = r.top < o.top - 1 && r.bottom > o.top + 1;
+      final acrossBottom = r.top < o.bottom - 1 && r.bottom > o.bottom + 1;
+      if (acrossTop || acrossBottom) {
+        cut.add('cut by $name: a card or row at y=${r.top.round()}');
+        break;
+      }
+    }
+  }
+  for (final (text, rect) in texts) {
     final low = text.toLowerCase();
     for (final bad in _banned) {
       if (low.contains(bad)) banned.add('banned "$bad" in "$text"');
@@ -289,13 +416,18 @@ void main() {
         tester.view.devicePixelRatio = ratio;
         addTearDown(tester.view.reset);
 
+        // Frames the check would not certify. The run shoots them anyway so one
+        // pass reports every bad frame, and fails at the end with the list.
+        final flagged = <String, List<String>>{};
+
         Future<void> shoot(String name) async {
           final p = _problems(tester);
           expect(p.banned, isEmpty,
               reason: '$apple $device $name carries a banned word: ${p.banned}');
           if (p.cut.isNotEmpty) {
-            debugPrint('warn $apple $device $name cut rows: ${p.cut.length} '
-                '${p.cut.take(2).toList()}');
+            flagged[name] = p.cut.toSet().toList();
+            debugPrint('CUT $apple $device $name: ${p.cut.length} '
+                '${p.cut.take(3).toList()}');
           }
           final boundary =
               tester.renderObject<RenderRepaintBoundary>(find.byKey(key));
@@ -454,6 +586,10 @@ void main() {
         await _clean(tester, steps: 90);
         await shoot('10');
         await tester.pumpWidget(const SizedBox());
+
+        expect(flagged, isEmpty,
+            reason: '$apple $device has frames with content under a bar, a '
+                'sheet or a dialog: $flagged');
       });
     }
   }
