@@ -7,4 +7,5 @@
     <string name="drive_notification_title">Recording this drive</string>
     <string name="drive_notification_body">Mileage Tracker is logging this trip. Tap to open, or stop it here.</string>
     <string name="drive_notification_stop">Stop</string>
+    <string name="app_name">Mileage Tracker</string>
 </resources>
