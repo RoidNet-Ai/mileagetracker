@@ -1,0 +1,6 @@
+# Shipping graphics the store uploads, and the sha256 of each.
+# Written by scripts/art_manifest.py --write; checked by --check.
+# A line that no longer matches is a graphic that changed without the manifest,
+# which is how a stale count or a stale screenshot reaches a store page.
+store/art/feature_graphic_1024x500.png	870b5b2f238b551157e3ebdba1b7ca1b04ba0852b04b7fb7910935aaf74cd7c8
+store/art/icon_512.png	41fb7e5474831433de9cdd32048d25e4cdea5e4549cb9509cc3ed6a97d0d0a43
