@@ -1,8 +1,8 @@
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../core/ads/banner_ad_bar.dart';
+import '../core/format.dart';
 import '../core/l10n/bidi.dart';
 import '../core/l10n/digits.dart';
 import '../core/l10n/strings.dart';
@@ -106,7 +106,7 @@ class _ReportsPageState extends State<ReportsPage> {
                         fit: BoxFit.scaleDown,
                         alignment: AlignmentDirectional.centerStart,
                         child: Text(
-                          '${s.t('fromDate')}  ${s.d(DateFormat('yyyy-MM-dd').format(_from))}',
+                          '${s.t('fromDate')}  ${s.d(formatDate(_from, s.code, pattern: 'yyyy-MM-dd'))}',
                         ),
                       ),
                     ),
@@ -119,7 +119,7 @@ class _ReportsPageState extends State<ReportsPage> {
                         fit: BoxFit.scaleDown,
                         alignment: AlignmentDirectional.centerStart,
                         child: Text(
-                          '${s.t('toDate')}  ${s.d(DateFormat('yyyy-MM-dd').format(_to))}',
+                          '${s.t('toDate')}  ${s.d(formatDate(_to, s.code, pattern: 'yyyy-MM-dd'))}',
                         ),
                       ),
                     ),
@@ -396,7 +396,7 @@ class _ReportSheet extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
                   child: Row(
                     children: [
-                      column(s.d(DateFormat('yyyy-MM-dd').format(t.startAt)), 19),
+                      column(s.d(formatDate(t.startAt, s.code, pattern: 'yyyy-MM-dd')), 19),
                       column(
                         controller.vehicles
                                 .where((v) => v.id == t.vehicleId)
@@ -443,13 +443,13 @@ class _ReportSheet extends StatelessWidget {
                 for (final (_, r) in boundary.recorded) ...[
                   Text(
                     '${s.t('periodStartReading')}  '
-                    '${s.d(DateFormat('yyyy-MM-dd').format(r.start))}  ·  '
+                    '${s.d(formatDate(r.start, s.code, pattern: 'yyyy-MM-dd'))}  ·  '
                     '${bidiIsolated(Money.number(r.startOdometer, s.code))}',
                     style: cell?.copyWith(fontSize: 8.5, color: p.inkSoft),
                   ),
                   Text(
                     '${s.t('periodEndReading')}  '
-                    '${s.d(DateFormat('yyyy-MM-dd').format(r.end))}  ·  '
+                    '${s.d(formatDate(r.end, s.code, pattern: 'yyyy-MM-dd'))}  ·  '
                     '${bidiIsolated(Money.number(r.endOdometer, s.code))}',
                     style: cell?.copyWith(fontSize: 8.5, color: p.inkSoft),
                   ),
@@ -701,7 +701,7 @@ class _PeriodReadingsCardState extends State<_PeriodReadingsCard> {
                     alignment: AlignmentDirectional.centerStart,
                     child: Text(
                       '${s.t('periodStartDate')}  '
-                      '${s.d(DateFormat('yyyy-MM-dd').format(_startDate))}',
+                      '${s.d(formatDate(_startDate, s.code, pattern: 'yyyy-MM-dd'))}',
                     ),
                   ),
                 ),
@@ -715,7 +715,7 @@ class _PeriodReadingsCardState extends State<_PeriodReadingsCard> {
                     alignment: AlignmentDirectional.centerStart,
                     child: Text(
                       '${s.t('periodEndDate')}  '
-                      '${s.d(DateFormat('yyyy-MM-dd').format(_endDate))}',
+                      '${s.d(formatDate(_endDate, s.code, pattern: 'yyyy-MM-dd'))}',
                     ),
                   ),
                 ),

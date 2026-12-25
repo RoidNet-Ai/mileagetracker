@@ -1,18 +1,28 @@
 import 'dart:io';
 
 import 'package:flutter/services.dart' show rootBundle;
-import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../data/models.dart';
+import '../core/format.dart';
 import '../core/l10n/strings.dart';
 import '../core/util/money.dart';
 import '../data/providers.dart';
 import '../rates/rate_data.dart';
 import 'logbook.dart';
+
+/// A date or a time as a file writes it: a fixed pattern in Latin digits.
+///
+/// `en` here is not a language choice. These patterns carry no word of any
+/// language, only digits, a dash and a colon, so passing the app's language
+/// would add nothing and could hand Arabic-Indic digits to a column a
+/// spreadsheet has to read. The one place digits are made Latin is
+/// lib/core/format.dart, and this is a call into it.
+String _plain(DateTime d, String pattern) =>
+    formatDate(d, 'en', pattern: pattern);
 
 /// A report is a plain file on the phone: nothing is uploaded, nothing needs an
 /// account, and the numbers on it are the numbers the app computed.
@@ -106,10 +116,10 @@ class ReportBuilder {
     return (
       first: first?.startOdometer,
       firstDate:
-          first == null ? '-' : DateFormat('yyyy-MM-dd').format(first.startAt),
+          first == null ? '-' : _plain(first.startAt, 'yyyy-MM-dd'),
       last: last?.endOdometer,
       lastDate:
-          last == null ? '-' : DateFormat('yyyy-MM-dd').format(last.startAt),
+          last == null ? '-' : _plain(last.startAt, 'yyyy-MM-dd'),
       excluded: trips.where(_outside).length,
     );
   }
@@ -125,7 +135,7 @@ class ReportBuilder {
 
   String _readingDate(List<Trip> trips, {required bool first}) {
     final t = first ? _firstReadingTrip(trips) : _lastReadingTrip(trips);
-    return t == null ? '-' : DateFormat('yyyy-MM-dd').format(t.startAt);
+    return t == null ? '-' : _plain(t.startAt, 'yyyy-MM-dd');
   }
 
   /// The odometer at the period's two boundaries, per vehicle in the range,
@@ -245,9 +255,9 @@ class ReportBuilder {
           .map((v) => v.name)
           .firstOrNull;
       rows.add([
-        DateFormat('yyyy-MM-dd').format(t.startAt),
-        DateFormat('HH:mm').format(t.startAt),
-        t.endAt == null ? '' : DateFormat('HH:mm').format(t.endAt!),
+        _plain(t.startAt, 'yyyy-MM-dd'),
+        _plain(t.startAt, 'HH:mm'),
+        t.endAt == null ? '' : _plain(t.endAt!, 'HH:mm'),
         vehicle ?? '',
         t.countryCode,
         t.purpose.name,
@@ -280,12 +290,12 @@ class ReportBuilder {
       rows.add(['Period record', v.name]);
       rows.add([
         'Period start',
-        reading == null ? '' : DateFormat('yyyy-MM-dd').format(reading.start),
+        reading == null ? '' : _plain(reading.start, 'yyyy-MM-dd'),
         reading == null ? 'not recorded' : _cellReading(reading.startOdometer),
       ]);
       rows.add([
         'Period end',
-        reading == null ? '' : DateFormat('yyyy-MM-dd').format(reading.end),
+        reading == null ? '' : _plain(reading.end, 'yyyy-MM-dd'),
         reading == null ? 'not recorded' : _cellReading(reading.endOdometer),
       ]);
       rows.add([
@@ -331,7 +341,7 @@ class ReportBuilder {
     final folder = Directory(p.join(dir.path, 'reports'));
     await folder.create(recursive: true);
     final name =
-        'mileage_${DateFormat('yyyyMMdd').format(from)}_${DateFormat('yyyyMMdd').format(to)}.csv';
+        'mileage_${_plain(from, 'yyyyMMdd')}_${_plain(to, 'yyyyMMdd')}.csv';
     final file = File(p.join(folder.path, name));
     // A byte order mark, so a spreadsheet opens Arabic and Turkish names as
     // UTF-8 rather than guessing a legacy code page.
@@ -492,7 +502,7 @@ class ReportBuilder {
               for (final t in trips)
                 pw.TableRow(
                   children: _order(arabic, [
-                    _cell(DateFormat('yyyy-MM-dd HH:mm').format(t.startAt), regular),
+                    _cell(_plain(t.startAt, 'yyyy-MM-dd HH:mm'), regular),
                     _cell(
                       controller.vehicles
                               .where((v) => v.id == t.vehicleId)
@@ -575,7 +585,7 @@ class ReportBuilder {
                   if (recordedReadings.length > 1 && name.isNotEmpty)
                     ('$name  ', false),
                   ('${_reading(r.startOdometer)} '
-                      '(${DateFormat('yyyy-MM-dd').format(r.start)})', true),
+                      '(${_plain(r.start, 'yyyy-MM-dd')})', true),
                 ],
                 size: 9,
                 color: PdfColors.grey800,
@@ -590,7 +600,7 @@ class ReportBuilder {
                   if (recordedReadings.length > 1 && name.isNotEmpty)
                     ('$name  ', false),
                   ('${_reading(r.endOdometer)} '
-                      '(${DateFormat('yyyy-MM-dd').format(r.end)})', true),
+                      '(${_plain(r.end, 'yyyy-MM-dd')})', true),
                 ],
                 size: 9,
                 color: PdfColors.grey800,
@@ -648,7 +658,7 @@ class ReportBuilder {
                 arabic,
                 runs(
                   [
-                    ('${DateFormat('yyyy-MM-dd HH:mm').format(t.startAt)}  ', true),
+                    ('${_plain(t.startAt, 'yyyy-MM-dd HH:mm')}  ', true),
                     ('${_cellReading(t.startOdometer)} - ${_cellReading(t.endOdometer)}  ', true),
                     ('${Money.number(t.effectiveDistance, f.code)} '
                         '${_unitWordFor(t.unit, f, t.effectiveDistance)}  ', true),
@@ -751,7 +761,7 @@ class ReportBuilder {
             runs(
               [
                 (f.t('generatedOn'), false),
-                (' ${DateFormat('yyyy-MM-dd').format(DateTime.now())}', true),
+                (' ${_plain(DateTime.now(), 'yyyy-MM-dd')}', true),
               ],
               size: 8,
               color: PdfColors.grey700,
@@ -765,7 +775,7 @@ class ReportBuilder {
     final folder = Directory(p.join(dir.path, 'reports'));
     await folder.create(recursive: true);
     final name =
-        'mileage_${DateFormat('yyyyMMdd').format(from)}_${DateFormat('yyyyMMdd').format(to)}.pdf';
+        'mileage_${_plain(from, 'yyyyMMdd')}_${_plain(to, 'yyyyMMdd')}.pdf';
     final file = File(p.join(folder.path, name));
     await file.writeAsBytes(await doc.save(), flush: true);
     return file;
@@ -802,8 +812,8 @@ class ReportBuilder {
   /// dash between them, so no joining word has to be translated and neither
   /// date can be reordered by the paragraph direction.
   static String _isoRange(DateTime from, DateTime to) =>
-      '${DateFormat('yyyy-MM-dd').format(from)}  \u2013  '
-      '${DateFormat('yyyy-MM-dd').format(to)}';
+      '${_plain(from, 'yyyy-MM-dd')}  \u2013  '
+      '${_plain(to, 'yyyy-MM-dd')}';
 
   /// A line of runs, hugging the edge the page reads from.
   /// The work-related distance and the business-use percentage for each
@@ -927,4 +937,4 @@ class ReportBuilder {
 
 /// The label a report screen and a file name both use.
 String rangeLabel(DateTime from, DateTime to) =>
-    '${DateFormat('yyyy-MM-dd').format(from)} - ${DateFormat('yyyy-MM-dd').format(to)}';
+    '${_plain(from, 'yyyy-MM-dd')} - ${_plain(to, 'yyyy-MM-dd')}';
