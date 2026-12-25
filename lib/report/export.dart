@@ -16,13 +16,11 @@ import 'logbook.dart';
 
 /// A date or a time as a file writes it: a fixed pattern in Latin digits.
 ///
-/// `en` here is not a language choice. These patterns carry no word of any
-/// language, only digits, a dash and a colon, so passing the app's language
-/// would add nothing and could hand Arabic-Indic digits to a column a
-/// spreadsheet has to read. The one place digits are made Latin is
+/// These patterns carry no word of any language, only digits, a dash and a
+/// colon, so this asks for no locale and needs no locale data loaded - which is
+/// what an exporter has when a test builds one. The digits are made Latin in
 /// lib/core/format.dart, and this is a call into it.
-String _plain(DateTime d, String pattern) =>
-    formatDate(d, 'en', pattern: pattern);
+String _plain(DateTime d, String pattern) => formatFixed(d, pattern);
 
 /// A report is a plain file on the phone: nothing is uploaded, nothing needs an
 /// account, and the numbers on it are the numbers the app computed.

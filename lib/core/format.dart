@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 
 /// The only place a date, a time or a number becomes text.
@@ -32,15 +32,33 @@ String latinDigits(String text) => text.replaceAllMapped(
 String _numberLocale(String languageCode) =>
     languageCode == 'ar' ? 'en' : languageCode;
 
+/// The locale a date formatter may take. `en` becomes `en_US` because intl's
+/// built-in symbols are keyed by region: DateFormat('d MMM y') works with no
+/// locale at all, and DateFormat('d MMM y', 'en') throws "locale data has not
+/// been initialized" in anything that has not loaded the symbols - a unit test,
+/// or a report built before MaterialApp. The month name is the same either way.
+String _dateLocale(String languageCode) =>
+    languageCode == 'en' ? 'en_US' : languageCode;
+
 /// A date with a localized month name and Latin digits, e.g. 23 ديسمبر 2026.
 String formatDate(DateTime date, String languageCode,
         {String pattern = 'd MMM y'}) =>
-    latinDigits(DateFormat(pattern, languageCode).format(date));
+    latinDigits(DateFormat(pattern, _dateLocale(languageCode)).format(date));
+
+/// A date or a time in a fixed pattern, with no locale asked for at all.
+///
+/// For a file name, a spreadsheet cell or a PDF column: the pattern carries no
+/// word of any language - only digits, a dash and a colon - so a locale would
+/// add nothing except a dependency on loaded symbols. This is the one that works
+/// with nothing initialized, which is what an exporter needs.
+String formatFixed(DateTime date, String pattern) =>
+    latinDigits(DateFormat(pattern).format(date));
 
 /// A date and a time, both normalized.
 String formatDateTime(DateTime date, String languageCode,
         {String pattern = 'd MMM y', String timePattern = 'HH:mm'}) =>
-    latinDigits(DateFormat('$pattern $timePattern', languageCode).format(date));
+    latinDigits(
+        DateFormat('$pattern $timePattern', _dateLocale(languageCode)).format(date));
 
 /// A time the way Material draws it - which is where Arabic-Indic digits
 /// otherwise arrive from outside this app's code.
