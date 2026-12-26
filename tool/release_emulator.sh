@@ -19,7 +19,7 @@ read W H <<EOF2
 $(adb shell wm size | sed 's/.*: //' | tr 'x' ' ')
 EOF2
 echo "screen ${W}x${H}"
-shot() { adb exec-out screencap -p > "$OUT/$1.png" || true; echo "captured $1"; }
+shot() { local f="$OUT/$1.png"; for i in 1 2; do adb exec-out screencap -p > "$f" 2>/dev/null; [ -s "$f" ] && break; sleep 2; done; [ -s "$f" ] || { echo "::error::screencap wrote nothing for $1 after two attempts; this lane's evidence would be missing that frame"; exit 1; }; echo "captured $1"; }
 dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true; adb pull /sdcard/ui.xml "$OUT/ui-$1.xml" >/dev/null 2>&1 || true; }
 tap_text() {
   local needle="$1"
