@@ -21,6 +21,7 @@ import 'motion.dart';
 import 'trips_page.dart';
 import 'vehicle_dialog.dart';
 import 'widgets.dart';
+import 'wide.dart';
 
 /// The one screen that has to be fast: the year's figure at the top, one
 /// button to start, one to stop, and the odometer either time.
@@ -73,10 +74,9 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _stop(AppController c, Trip trip) async {
-    final saved = await showModalBottomSheet<Trip>(
-      context: context,
+    final saved = await showAppSheet<Trip>(
+      context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (_) => SaveTripSheet(trip: trip),
     );
     if (saved != null && mounted) {
@@ -455,7 +455,9 @@ class _HomePageState extends State<HomePage> {
         ),
       );
     }
-    final shown = recent.take(4).toList();
+    // A phone glance shows four; a tablet has the height for eight and
+    // an empty half-screen is not a tablet layout.
+    final shown = recent.take(Wide.of(context) ? 8 : 4).toList();
     return SectionCard(
       title: s.t('tripsTitle'),
       child: Column(
