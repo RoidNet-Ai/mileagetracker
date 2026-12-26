@@ -1,6 +1,4 @@
-import 'package:intl/intl.dart';
 
-import '../l10n/digits.dart';
 import '../../core/format.dart';
 
 /// Money and rate text, per currency. A mileage rate is read by drivers as
