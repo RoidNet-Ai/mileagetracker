@@ -1,20 +1,22 @@
-name: Store upload (images, Play production, Apple submit)
+name: Store upload (images, Play production)
 
 # Muhammad ordered upload/send for mileagetracker. Each mode is explicit:
 # inspect is read-only; apple-images replaces the screenshot sets and
 # header/search placements; play builds the signed AAB (1.0.0+7 from
 # pubspec), uploads images + bundle, sets production completed and commits
-# sent for review; apple-submit runs the apple_ops submit preflight and
-# combined submission. Products must match 29.99/19.99 or play refuses.
+# sent for review. Products must match 29.99/19.99 or play refuses.
+# No Apple submit value here: the fleet guard (2026-12-26, after the
+# migrainediary incident) removes submit/release from workflow mode lists;
+# a human submits in the store console.
 on:
   workflow_dispatch:
     inputs:
       mode:
-        description: inspect, apple-images, play or apple-submit
+        description: inspect, apple-images or play
         required: true
         default: inspect
         type: choice
-        options: [inspect, apple-images, play, apple-submit]
+        options: [inspect, apple-images, play]
 
 permissions:
   contents: read
