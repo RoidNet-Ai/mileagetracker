@@ -30,8 +30,8 @@ on:
       - 'integration_test/**'
       - 'store/**'
       - 'android/**'
-      - 'ios/**'
       - '.github/workflows/**'
+      - 'ios/**'
   pull_request:
     paths:
       - '**/*.dart'
@@ -39,6 +39,8 @@ on:
       - '**/analysis_options.yaml'
       - 'test/**'
       - 'lib/**'
+      - 'android/**'
+      - '.github/workflows/**'
   workflow_dispatch:
 
 concurrency:
