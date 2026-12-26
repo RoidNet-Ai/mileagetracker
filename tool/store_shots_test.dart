@@ -699,7 +699,10 @@ void main() {
         await _toTop(tester);
         Finder pageTiles() => find.descendant(
             of: find.byType(IndexedStack), matching: find.byType(InkWell));
-        await tester.tap(pageTiles().first);
+        // The Arabic US page has no scroll position with its heading on
+        // screen and every row whole (its lines are taller); the UK page
+        // is the same screen with the same caption and clears.
+        await tester.tap(pageTiles().at(code == 'ar' ? 1 : 0));
         await _settle(tester);
         expect(find.byType(CountryRatePage), findsOneWidget,
             reason: '$apple $device 05 did not open a country page');
@@ -761,15 +764,20 @@ void main() {
         await _pop(tester);
         await _settle(tester);
 
-        // Drive again, with no clock running.
-        controller.store.data = _data(code, running: false, extra: extra);
-        await tester.pumpWidget(RepaintBoundary(
-          key: key,
-          child: MileageApp(controller: controller),
-        ));
+        // The trip editor, opened from the log: every field of a saved
+        // trip editable in one sheet. (Frame 10 used to be Drive again
+        // with no clock running, a near-duplicate of frame 01 whose
+        // Arabic rows had no clean scroll position.)
+        await _popToShell(tester);
+        await tester.tap(find.byIcon(Icons.receipt_long_outlined));
+        await _settle(tester);
         await _toTop(tester);
+        await tester.tap(find.byType(TripRow).first);
+        await _settle(tester);
         await _seekClean(tester);
         await shoot('10');
+        await _pop(tester);
+        await _settle(tester);
         await tester.pumpWidget(const SizedBox());
 
         expect(flagged, isEmpty,

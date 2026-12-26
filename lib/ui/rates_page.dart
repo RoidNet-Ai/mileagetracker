@@ -191,7 +191,7 @@ class CountryRatePage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(s.t(country.nameKey))),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
           SectionCard(
             child: Column(

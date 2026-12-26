@@ -91,10 +91,10 @@ CAPTIONS = {
         "de-DE": ("Beim Parken die Fahrt speichern", "Werte, Zweck und Ziel"),
     },
     "10": {
-        "en-US": ("Your year at a glance", "Distance, deduction and the total so far"),
-        "ar-SA": ("السنة في لمحة", "المسافة والإجمالي حتى اليوم"),
-        "tr-TR": ("Yıl tek bakışta", "Mesafe, toplam ve okumalar"),
-        "de-DE": ("Das Jahr auf einen Blick", "Strecke, Abzug und Summe"),
+        "en-US": ("Fix a trip in seconds", "Distance, purpose and category"),
+        "ar-SA": ("صحّح الرحلة في ثوانٍ", "المسافة والغرض والفئة"),
+        "tr-TR": ("Seferi saniyeler içinde düzelt", "Mesafe, amaç ve kategori"),
+        "de-DE": ("Fahrt in Sekunden korrigieren", "Strecke, Zweck und Kategorie"),
     },
 }
 
