@@ -251,6 +251,27 @@ Rect? _rectOf(Element el) {
   return box.localToGlobal(Offset.zero) & box.size;
 }
 
+
+/// The painted lines of a text, in global coordinates. A paragraph that
+/// continues past the frame edge is a scroll; a line sliced by the edge is
+/// the defect. Measuring the whole paragraph rect flagged every long
+/// paragraph whose last lines sit below the fold.
+List<Rect> _lineRects(Element el) {
+  final box = el.renderObject;
+  if (box is! RenderParagraph || !box.attached || !box.hasSize) {
+    final r = _rectOf(el);
+    return r == null ? const [] : [r];
+  }
+  final origin = box.localToGlobal(Offset.zero);
+  final len = box.text.toPlainText().length;
+  if (len == 0) return const [];
+  return [
+    for (final b in box.getBoxesForSelection(
+        TextSelection(baseOffset: 0, extentOffset: len)))
+      b.toRect().shift(origin),
+  ];
+}
+
 /// The scroll viewport this element actually lives in: its nearest Scrollable
 /// ancestor. Measuring every text against the largest viewport on screen
 /// reported the sheet's rows against the page behind it and the hidden tabs'
@@ -357,11 +378,15 @@ Iterable<(String, Rect)> _visibleTexts(WidgetTester tester) sync* {
       final ix = rect.intersect(vp);
       if (ix.width <= 1 || ix.height <= 1) continue;
     }
-    String? hit;
-    if (_partlyOccluded(rect, occluders, onHit: (n) => hit = n)) {
-      cut.add('cut by $hit: "$data"');
-    } else if (straddlesViewport(el, rect)) {
-      cut.add('cut row: "$data"');
+    for (final line in _lineRects(el)) {
+      String? hit;
+      if (_partlyOccluded(line, occluders, onHit: (n) => hit = n)) {
+        cut.add('cut by $hit: "$data"');
+        break;
+      } else if (straddlesViewport(el, line)) {
+        cut.add('cut row: "$data"');
+        break;
+      }
     }
   }
   // A card or a trip row can be cut without any of its text straddling the
@@ -383,6 +408,8 @@ Iterable<(String, Rect)> _visibleTexts(WidgetTester tester) sync* {
       // the frame edge reads as a scroll (store/art/RULES.md section 1).
       // The rows and text lines inside it are still measured whole.
       if (el.widget is SectionCard && r.height > 180) continue;
+      // A link row wrapping a whole paragraph is measured by its lines.
+      if (el.widget is InkWell && r.height > 120) continue;
       final vp = _ownViewport(el);
       if (vp != null) {
         final ix = r.intersect(vp);
