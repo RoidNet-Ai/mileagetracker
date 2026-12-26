@@ -114,10 +114,10 @@ List<Trip> _trips({bool running = true, int extra = 0}) {
   for (var i = 0; i < extra; i++) {
     out.add(Trip(
       id: 'x$i',
-      vehicleId: i % 3 == 0 ? 'v2' : 'v1',
+      vehicleId: 'v1',
       purpose: i % 5 == 0 ? Purpose.personal : Purpose.business,
       categoryId: cats[i % cats.length],
-      countryCode: i % 3 == 0 ? 'GB' : 'US',
+      countryCode: 'US',
       startAt: DateTime(now.year, now.month,
           1 + (i % (now.day < 20 ? now.day : 20)), 7 + (i % 11), 10 + (i % 40)),
       endAt: DateTime(now.year, now.month,
@@ -500,15 +500,25 @@ Set<String> _anchor = <String>{};
 Set<String> _anchorAtTop(WidgetTester tester) {
   _pageScroll(tester)?.jumpTo(0);
   final h = tester.view.physicalSize.height / tester.view.devicePixelRatio;
-  final out = <String>{};
-  for (final (text, rect) in _visibleTexts(tester)) {
-    if (rect.height < 6) continue;
-    // Only what the page opens with: its title and kicker. Everything further
-    // down is a card heading, and a card heading is exactly what a mid-list
-    // frame shows, so counting it would let the fragment pass.
-    if (rect.top > h * 0.18) continue;
-    out.add(text);
+  // Only the first two texts the page opens with (kicker and title, or the
+  // vehicle pills on Drive): a frame that has scrolled those away is a
+  // fragment of a list, however whole its rows are. Bar/rail labels are not
+  // the page's heading and never count.
+  final opening = <(String, Rect)>[];
+  final hidden0 = _hiddenTabs(tester);
+  for (final el in find.byType(Text).evaluate()) {
+    if (hidden0.contains(el) || _belongsToOccluder(el)) continue;
+    final rect = _rectOf(el);
+    final data = (el.widget as Text).data;
+    if (rect == null || data == null || data.trim().isEmpty) continue;
+    if (rect.height < 6 || rect.top > h * 0.18 || rect.bottom <= 1) continue;
+    opening.add((data, rect));
   }
+  opening.sort((a, b) {
+    final byTop = a.$2.top.compareTo(b.$2.top);
+    return byTop != 0 ? byTop : a.$2.left.compareTo(b.$2.left);
+  });
+  final out = <String>{for (final (text, _) in opening.take(2)) text};
   // A sheet or dialog names itself: its own texts are the heading of that
   // frame wherever the page behind it has scrolled to.
   final hidden = _hiddenTabs(tester);

@@ -455,7 +455,9 @@ class _HomePageState extends State<HomePage> {
         ),
       );
     }
-    final shown = recent.take(4).toList();
+    // A phone glance shows three; a tablet has the height for eight and
+    // an empty half-screen is not a tablet layout.
+    final shown = recent.take(Wide.of(context) ? 8 : 3).toList();
     return SectionCard(
       title: s.t('tripsTitle'),
       child: Column(

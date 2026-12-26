@@ -21,6 +21,9 @@ OUT = os.path.join(ROOT, "store/out")
 # Almarai carries the headlines in every locale (it has a full Latin set);
 # Noto stays only as the Latin body face for subtitles.
 F_LATIN_B = os.path.join(ROOT, "assets/fonts/almarai/Almarai-ExtraBold.ttf")
+# Almarai's Latin set has no Turkish dotted/dotless i, s-cedilla or g-breve:
+# Turkish headlines in it lose letters, so they take Noto Sans Bold.
+F_TR_B = os.path.join(ROOT, "assets/fonts/noto/NotoSans-Bold.ttf")
 F_LATIN_R = os.path.join(ROOT, "assets/fonts/noto/NotoSans-Regular.ttf")
 F_AR_B = os.path.join(ROOT, "assets/fonts/almarai/Almarai-ExtraBold.ttf")
 F_AR_R = os.path.join(ROOT, "assets/fonts/almarai/Almarai-Regular.ttf")
@@ -175,7 +178,7 @@ def compose_frame(screen_path, out_path, size, locale, title, sub):
     w, h = size
     name, direction, lang = LOCALES[locale]
     rtl = direction == "rtl"
-    bold = F_AR_B if lang == "ar" else F_LATIN_B
+    bold = F_AR_B if lang == "ar" else (F_TR_B if lang == "tr" else F_LATIN_B)
     reg = F_AR_R if lang == "ar" else F_LATIN_R
 
     img = background(w, h)
@@ -227,7 +230,7 @@ def compose_banner(screen_paths, out_path, size, locale, title, sub):
     w, h = size
     name, direction, lang = LOCALES[locale]
     rtl = direction == "rtl"
-    bold = F_AR_B if lang == "ar" else F_LATIN_B
+    bold = F_AR_B if lang == "ar" else (F_TR_B if lang == "tr" else F_LATIN_B)
     reg = F_AR_R if lang == "ar" else F_LATIN_R
     img = background(w, h)
     d = ImageDraw.Draw(img)
@@ -299,7 +302,7 @@ def compose_frame_compact(screen_path, out_path, size, locale, title, sub,
     w, h = size
     name, direction, lang = LOCALES[locale]
     rtl = direction == "rtl"
-    bold = F_AR_B if lang == "ar" else F_LATIN_B
+    bold = F_AR_B if lang == "ar" else (F_TR_B if lang == "tr" else F_LATIN_B)
     reg = F_AR_R if lang == "ar" else F_LATIN_R
 
     img = background(w, h)
@@ -351,7 +354,7 @@ def compose_feature(screen_path, out_path, size, locale, title):
     w, h = size
     name, direction, lang = LOCALES[locale]
     rtl = direction == "rtl"
-    bold = F_AR_B if lang == "ar" else F_LATIN_B
+    bold = F_AR_B if lang == "ar" else (F_TR_B if lang == "tr" else F_LATIN_B)
     reg = F_AR_R if lang == "ar" else F_LATIN_R
     img = background(w, h)
     d = ImageDraw.Draw(img)
