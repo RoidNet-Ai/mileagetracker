@@ -340,7 +340,7 @@ ONETIME = {}
 
 
 def play_products(p):
-    st, d = p.call("GET", f"{p.base}/onetimeproducts")
+    st, d = p.call("GET", f"{p.base}/oneTimeProducts")
     log("PLAY onetimeproducts status", st, json.dumps(d)[:600])
     for prod in d.get("oneTimeProducts", []):
         sku = prod.get("productId")
@@ -380,12 +380,23 @@ def rc_products():
         log("RC no key in env")
         return
     h = {"Authorization": "Bearer " + key}
-    r = requests.get("https://api.revenuecat.com/v2/projects",
-                     headers=h, timeout=60)
-    log("RC projects", r.status_code)
-    if r.status_code >= 400:
-        return
-    for proj in r.json().get("items", []):
+    projects = []
+    after = None
+    while True:
+        params = {"limit": 100}
+        if after:
+            params["starting_after"] = after
+        r = requests.get("https://api.revenuecat.com/v2/projects",
+                         headers=h, params=params, timeout=60)
+        log("RC projects", r.status_code)
+        if r.status_code >= 400:
+            return
+        items = r.json().get("items", [])
+        projects += items
+        if not items or not r.json().get("next_page"):
+            break
+        after = items[-1]["id"]
+    for proj in projects:
         if True:
             log("RC project", proj["id"], proj.get("name"))
             r2 = requests.get(
