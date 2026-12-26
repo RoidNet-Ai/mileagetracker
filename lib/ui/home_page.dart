@@ -300,7 +300,7 @@ class _HomePageState extends State<HomePage> {
             ],
           ),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 32),
         _recent(context, c, s),
         const SizedBox(height: 24),
             ],
