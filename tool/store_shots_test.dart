@@ -553,7 +553,7 @@ Future<bool> _seekClean(WidgetTester tester) async {
   final max = pos.maxScrollExtent;
   var bestX = 0.0;
   var bestScore = 1 << 30;
-  for (var x = 0.0; x <= max; x += 2) {
+  for (var x = 0.0; x <= max; x += 1) {
     pos.jumpTo(x);
     await tester.pump(const Duration(milliseconds: 40));
     final p = _problems(tester);
@@ -570,7 +570,7 @@ Future<bool> _seekClean(WidgetTester tester) async {
   if (sheet != null && sheet.maxScrollExtent > 0) {
     pos.jumpTo(bestX);
     await tester.pump(const Duration(milliseconds: 40));
-    for (var y = 0.0; y <= sheet.maxScrollExtent; y += 2) {
+    for (var y = 0.0; y <= sheet.maxScrollExtent; y += 1) {
       sheet.jumpTo(y);
       await tester.pump(const Duration(milliseconds: 40));
       final p = _problems(tester);
