@@ -135,6 +135,7 @@ List<Trip> _trips({bool running = true, int extra = 0}) {
       categoryId: 'delivery',
       countryCode: 'US',
       startAt: DateTime.now().subtract(const Duration(minutes: 37, seconds: 12)),
+      unit: unitMiles,
       running: true,
     ));
   }
@@ -378,6 +379,10 @@ Iterable<(String, Rect)> _visibleTexts(WidgetTester tester) sync* {
       if (_belongsToOccluder(el)) continue;
       final r = _rectOf(el);
       if (r == null || r.width < 8 || r.height < 8) continue;
+      // A tall section card is a container, not a row: it continuing past
+      // the frame edge reads as a scroll (store/art/RULES.md section 1).
+      // The rows and text lines inside it are still measured whole.
+      if (el.widget is SectionCard && r.height > 180) continue;
       final vp = _ownViewport(el);
       if (vp != null) {
         final ix = r.intersect(vp);
