@@ -13,6 +13,7 @@ import '../report/logbook.dart';
 import 'motion.dart';
 import 'vehicle_dialog.dart';
 import 'widgets.dart';
+import 'wide.dart';
 
 /// One line of the log: when, how far, for whom, and what it is worth.
 class TripRow extends StatelessWidget {
@@ -284,10 +285,9 @@ class _TripsPageState extends State<TripsPage> {
 /// it. Everything the report later reads is editable here.
 Future<void> openTripEditor(BuildContext context, Trip trip) async {
   final c = AppScope.of(context);
-  await showModalBottomSheet<void>(
-    context: context,
+  await showAppSheet<void>(
+    context,
     isScrollControlled: true,
-    backgroundColor: Colors.transparent,
     builder: (_) => TripEditorSheet(trip: trip, controller: c),
   );
 }
@@ -566,9 +566,8 @@ class _TripEditorSheetState extends State<TripEditorSheet> {
 Future<void> openVehiclePicker(BuildContext context) async {
   final c = AppScope.of(context);
   final s = Strings.of(context);
-  await showModalBottomSheet<void>(
-    context: context,
-    backgroundColor: Colors.transparent,
+  await showAppSheet<void>(
+    context,
     builder: (sheetContext) {
       final p = AppPalette.of(sheetContext);
       // A Material, not a decorated box: a ListTile paints its ink on the

@@ -1,0 +1,107 @@
+name: Store images (capture + compose + commit)
+
+# Real screens from the current build, four languages, iPhone + iPad,
+# composed into the Apple and Play sets and committed back to the branch
+# this workflow was dispatched on. Nothing is uploaded to a store here.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: store-images-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Versions
+        run: flutter --version
+      - name: Resolve packages
+        run: flutter pub get
+      - name: Analyze
+        run: flutter analyze
+      - name: Capture real screens (80 frames, clean check enforced)
+        run: |
+          rm -rf store/shots store/out
+          flutter test tool/store_shots_test.dart
+      - name: Compose the 124 store frames
+        run: |
+          pip install --quiet pillow
+          python3 store/compose_store_set.py
+      - name: Verify counts and dimensions
+        run: |
+          python3 - <<'PY'
+          import os, sys
+          from PIL import Image
+          expect = {}
+          for loc in ("en-US", "ar-SA", "tr-TR", "de-DE"):
+              for i in range(1, 11):
+                  expect[f"store/shots/{loc}/iphone/{i:02d}.png"] = (1320, 2868)
+                  expect[f"store/shots/{loc}/ipad/{i:02d}.png"] = (2048, 2732)
+                  expect[f"store/out/{loc}/apple-iphone/{i:02d}.png"] = (1320, 2868)
+                  expect[f"store/out/{loc}/apple-ipad/{i:02d}.png"] = (2048, 2732)
+              for i in range(1, 9):
+                  expect[f"store/out/{loc}/play/{i:02d}.png"] = (1080, 1920)
+              expect[f"store/out/{loc}/play/feature-graphic-1024x500.png"] = (1024, 500)
+              expect[f"store/out/{loc}/header.png"] = (3840, 1646)
+              expect[f"store/out/{loc}/search.png"] = (3840, 2560)
+          bad = []
+          for path, size in sorted(expect.items()):
+              if not os.path.exists(path):
+                  bad.append(f"missing {path}")
+              elif Image.open(path).size != size:
+                  bad.append(f"{path} is {Image.open(path).size}, want {size}")
+          print(f"expected {len(expect)} files (80 captures + 124 store frames)")
+          if bad:
+              print("\n".join(bad)); sys.exit(1)
+          print("all counts and dimensions exact")
+          PY
+      - name: Refresh the art manifest
+        run: |
+          python3 - <<'PY'
+          import hashlib, os
+          lines = [
+              "# Shipping graphics the store uploads, and the sha256 of each.",
+              "# Written by scripts/art_manifest.py --write; checked by --check.",
+              "# A line that no longer matches is a graphic that changed without the manifest,",
+              "# which is how a stale count or a stale screenshot reaches a store page.",
+          ]
+          paths = []
+          for root, _dirs, files in os.walk("store"):
+              for name in files:
+                  if name.lower().endswith((".png", ".jpg", ".jpeg", ".webp")):
+                      paths.append(os.path.join(root, name))
+          for path in sorted(paths):
+              digest = hashlib.sha256(open(path, "rb").read()).hexdigest()
+              lines.append(f"{path}\t{digest}")
+          open("store/art_manifest.txt", "w").write("\n".join(lines) + "\n")
+          print(f"manifest: {len(paths)} graphics")
+          PY
+      - name: Commit the set to this branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add store/shots store/out store/art_manifest.txt
+          if git diff --cached --quiet; then
+            echo "no image change"
+          else
+            git commit -m "Store images: 124 frames from the current build, four languages"
+            git push origin "HEAD:${{ github.ref_name }}"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: store-images
+          path: |
+            store/shots
+            store/out
+          retention-days: 14
