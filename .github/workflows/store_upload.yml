@@ -1,0 +1,94 @@
+name: Store upload (images, Play production, Apple submit)
+
+# Muhammad ordered upload/send for mileagetracker. Each mode is explicit:
+# inspect is read-only; apple-images replaces the screenshot sets and
+# header/search placements; play builds the signed AAB (1.0.0+7 from
+# pubspec), uploads images + bundle, sets production completed and commits
+# sent for review; apple-submit runs the apple_ops submit preflight and
+# combined submission. Products must match 29.99/19.99 or play refuses.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: inspect, apple-images, play or apple-submit
+        required: true
+        default: inspect
+        type: choice
+        options: [inspect, apple-images, play, apple-submit]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-upload
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ASC_KEY_ID: XNCL6YSP92
+      ASC_ISSUER_ID: b2ce6a35-e81a-49bf-8d70-71266b8ae739
+      ASC_BUILD_NUMBER: '7'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - run: pip install --quiet requests pyjwt cryptography google-auth
+      - name: Verify the 124 frames are in the checkout
+        run: |
+          python3 - <<'PY'
+          import os, sys
+          n = 0
+          for loc in ("en-US", "ar-SA", "tr-TR", "de-DE"):
+              for folder, count in (("apple-iphone", 10), ("apple-ipad", 10),
+                                    ("play", 8)):
+                  for i in range(1, count + 1):
+                      p = f"store/out/{loc}/{folder}/{i:02d}.png"
+                      assert os.path.exists(p), p
+                      n += 1
+              for name in ("play/feature-graphic-1024x500.png",
+                           "header.png", "search.png"):
+                  p = f"store/out/{loc}/{name}"
+                  assert os.path.exists(p), p
+                  n += 1
+          print(f"{n} store frames present")
+          assert n == 124
+          PY
+      - name: Set up Java 17 (Play AAB only)
+        if: inputs.mode == 'play'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Flutter (Play AAB only)
+        if: inputs.mode == 'play'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Build signed release AAB (Play only)
+        if: inputs.mode == 'play'
+        env:
+          RC_ANDROID_KEY: ${{ secrets.RC_ANDROID_KEY }}
+        run: |
+          echo "storePassword=${{ secrets.KEYSTORE_STORE_PASSWORD }}" > android/key.properties
+          KEY_PASS="${{ secrets.KEYSTORE_KEY_PASSWORD }}"
+          if [ -z "$KEY_PASS" ]; then KEY_PASS="${{ secrets.KEYSTORE_STORE_PASSWORD }}"; fi
+          echo "keyPassword=$KEY_PASS" >> android/key.properties
+          echo "keyAlias=${{ secrets.KEYSTORE_KEY_ALIAS }}" >> android/key.properties
+          echo "storeFile=upload-key.jks" >> android/key.properties
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > android/app/upload-key.jks
+          sed -i '/org.gradle.java.home/d' android/gradle.properties || true
+          grep '^version:' pubspec.yaml
+          flutter pub get
+          flutter build appbundle --release --dart-define=RC_ANDROID_KEY="$RC_ANDROID_KEY"
+          ls -la build/app/outputs/bundle/release/
+      - name: Store ${{ inputs.mode }}
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          PLAY_SA_JSON: ${{ secrets.FIREBASE_SA_JSON }}
+          REVENUECAT_DEV_KEY: ${{ secrets.REVENUECAT_DEV_KEY }}
+          AAB_PATH: build/app/outputs/bundle/release/app-release.aab
+        run: python3 tools/store_upload.py "${{ inputs.mode }}"

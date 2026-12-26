@@ -500,7 +500,7 @@ Set<String> _anchor = <String>{};
 Set<String> _anchorAtTop(WidgetTester tester) {
   _pageScroll(tester)?.jumpTo(0);
   final h = tester.view.physicalSize.height / tester.view.devicePixelRatio;
-  // Only the first two texts the page opens with (kicker and title, or the
+  // Only the first three texts the page opens with (kicker and title, or the
   // vehicle pills on Drive): a frame that has scrolled those away is a
   // fragment of a list, however whole its rows are. Bar/rail labels are not
   // the page's heading and never count.
@@ -518,7 +518,7 @@ Set<String> _anchorAtTop(WidgetTester tester) {
     final byTop = a.$2.top.compareTo(b.$2.top);
     return byTop != 0 ? byTop : a.$2.left.compareTo(b.$2.left);
   });
-  final out = <String>{for (final (text, _) in opening.take(2)) text};
+  final out = <String>{for (final (text, _) in opening.take(3)) text};
   // A sheet or dialog names itself: its own texts are the heading of that
   // frame wherever the page behind it has scrolled to.
   final hidden = _hiddenTabs(tester);
