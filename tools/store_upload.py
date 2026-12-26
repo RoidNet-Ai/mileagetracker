@@ -336,9 +336,27 @@ class Play:
         return r.status_code, d
 
 
+ONETIME = {}
+
+
 def play_products(p):
+    st, d = p.call("GET", f"{p.base}/onetimeproducts")
+    log("PLAY onetimeproducts status", st, json.dumps(d)[:600])
+    for prod in d.get("oneTimeProducts", []):
+        sku = prod.get("productId")
+        usd = None
+        state = None
+        for opt in prod.get("purchaseOptions", []):
+            state = opt.get("state")
+            for cfg in opt.get("regionalPricingAndAvailabilityConfigs", []):
+                if cfg.get("regionCode") == "US":
+                    m = cfg.get("price") or {}
+                    usd = int(m.get("units", 0)) + int(m.get("nanos", 0)) / 1e9
+        log("PLAY product", sku, state, "USD", usd)
+        if sku:
+            ONETIME[sku] = (state, usd)
     st, d = p.call("GET", f"{p.base}/inappproducts")
-    log("PLAY products status", st)
+    log("PLAY products status", st, json.dumps(d)[:400])
     out = {}
     for prod in d.get("inappproduct", []):
         sku = prod.get("sku")
@@ -351,6 +369,8 @@ def play_products(p):
             usd = int(m.get("priceMicros", 0)) / 1e6
         out[sku] = (prod.get("status"), usd)
         log("PLAY product", sku, prod.get("status"), "USD", usd)
+    for sku, (state, usd) in ONETIME.items():
+        out.setdefault(sku, ("active" if state == "ACTIVE" else state, usd))
     return out
 
 
@@ -366,14 +386,15 @@ def rc_products():
     if r.status_code >= 400:
         return
     for proj in r.json().get("items", []):
-        if "mileage" in (proj.get("name") or "").lower():
+        if True:
             log("RC project", proj["id"], proj.get("name"))
             r2 = requests.get(
                 f"https://api.revenuecat.com/v2/projects/{proj['id']}/products",
                 headers=h, params={"limit": 100}, timeout=60)
             for prod in r2.json().get("items", []):
-                log("RC product", prod.get("store_identifier"),
-                    prod.get("type"))
+                if "mileage" in (prod.get("store_identifier") or ""):
+                    log("RC product", proj.get("name"),
+                        prod.get("store_identifier"), prod.get("type"))
 
 
 def play_inspect(p):
