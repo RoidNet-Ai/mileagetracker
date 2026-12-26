@@ -1,4 +1,10 @@
 name: Apple ops (inspect / fix metadata / submit)
+# 2026-12-26: the submit/release value is removed from this workflow's mode
+# list. On 25 Dec a dispatch of a publish workflow sent migrainediary to App
+# Store review without Muhammad's word, and his standing rule is that nothing
+# is published or submitted for review without it. A lane cannot supply a human
+# decision, so the value is gone rather than guarded: a dispatch carrying it is
+# rejected by GitHub before the job starts. A human submits in the store console.
 # Muhammad ordered upload/send 2026-12-21. inspect is read-only; fix
 # verifies/fixes ASC metadata via API with read-back; submit sends ONE
 # combined review submission only when images are complete and placed.
@@ -11,7 +17,7 @@ on:
         required: true
         default: inspect
         type: choice
-        options: [inspect, fix, submit]
+        options: [inspect, fix]
 permissions:
   contents: read
 concurrency:
