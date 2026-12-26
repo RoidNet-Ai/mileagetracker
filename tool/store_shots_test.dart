@@ -248,6 +248,7 @@ Iterable<(String, Rect)> _visibleTexts(WidgetTester tester) sync* {
   final h = tester.view.physicalSize.height / tester.view.devicePixelRatio;
   final hidden = _hiddenTabs(tester);
   for (final el in find.byType(Text).evaluate()) {
+    if (hidden.contains(el)) continue;
     final box = el.renderObject;
     if (box is! RenderBox || !box.attached || !box.hasSize) continue;
     final rect = box.localToGlobal(Offset.zero) & box.size;
@@ -363,25 +364,6 @@ Rect? _viewport(WidgetTester tester) {
   return (banned: banned, cut: cut);
 }
 
-/// Nudge the screen up by one step. Drags from the middle of the page so it
-/// works on a list, a card column and a sheet alike.
-///
-/// `touchSlopY: 0` matters: a drag shorter than Flutter's 18 logical-pixel
-/// touch slop moves nothing at all, so a nudge of 8 px was a no-op and the
-/// clean pass could never scroll a cut row out of the way. Every frame that
-/// needed a scroll to clear was therefore reported as un-clearable, and the
-/// frame was written with the row still under the bar.
-Future<void> _nudge(WidgetTester tester, {double step = 24}) async {
-  // Driven through the scroll position, not through a gesture. A drag starts on
-  // whatever is under the middle of the page, and a page whose middle is a card
-  // with its own gesture kept its scroll at 0 through ninety nudges: the pass
-  // reported every row under the bar as un-clearable because it never moved.
-  final pos = _pageScroll(tester);
-  if (pos == null) return;
-  pos.jumpTo((pos.pixels + step).clamp(0.0, pos.maxScrollExtent));
-  await tester.pump(const Duration(milliseconds: 60));
-}
-
 /// The vertical scroll the page itself uses: the largest one on screen, so a
 /// sheet's list or a hidden tab's list is not mistaken for it.
 ScrollPosition? _pageScroll(WidgetTester tester) {
@@ -435,9 +417,8 @@ Set<String> _anchorAtTop(WidgetTester tester) {
 }
 
 /// Sweep the whole scroll range in small steps and stop at the first position
-/// that is clean. `_clean` walks forward from wherever the page happens to be
-/// and can step over the only position where a gap between two cards covers the
-/// sheet's edge; this pass cannot.
+/// that is clean. A forward walk can step over the only position where a gap
+/// between two cards covers the sheet's edge; this pass cannot.
 Future<bool> _seekClean(WidgetTester tester) async {
   _anchor = _anchorAtTop(tester);
   final pos = _pageScroll(tester);
@@ -448,29 +429,6 @@ Future<bool> _seekClean(WidgetTester tester) async {
     await tester.pump(const Duration(milliseconds: 40));
     final p = _problems(tester);
     if (p.banned.isEmpty && p.cut.isEmpty) return true;
-  }
-  return false;
-}
-
-/// Scroll until the screen is clean: no banned word, no cut row.
-Future<bool> _clean(WidgetTester tester, {int steps = 60, double step = 24}) async {
-  // Read the page's opening texts from the top of the page, then walk from
-  // there: a frame has to show one of them or it names no screen.
-  _anchor = _anchorAtTop(tester);
-  for (var i = 0; i <= steps; i++) {
-    await _settle(tester);
-    final p = _problems(tester);
-    if (p.banned.isEmpty && p.cut.isEmpty) return true;
-    await _nudge(tester, step: step);
-  }
-  // A coarse step lands on a row boundary only by luck: the pass could scroll
-  // past the one position where a row clears the edge. Fine steps finish the
-  // job instead of reporting a frame that is one nudge away from clean.
-  for (var i = 0; i < 14; i++) {
-    await _settle(tester);
-    final p = _problems(tester);
-    if (p.banned.isEmpty && p.cut.isEmpty) return true;
-    await _nudge(tester, step: 3);
   }
   return false;
 }
