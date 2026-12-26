@@ -484,7 +484,7 @@ def play_apply(p):
     code = str(d.get("versionCode"))
     # Production track, completed, notes in every locale.
     track = {"track": "production", "releases": [{
-        "name": "1.0.0", "versionCodes": [code], "status": "completed",
+        "name": "1.0.0", "versionCodes": [code], "status": "draft",
         "releaseNotes": [{"language": loc, "text": NOTES[loc]}
                          for _o, (_a, loc) in LOCALES.items()]}]}
     st, d = p.call("PUT", f"{p.base}/edits/{eid}/tracks/production", track)
