@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
 import '../l10n/digits.dart';
+import '../../core/format.dart';
 
 /// Money and rate text, per currency. A mileage rate is read by drivers as
 /// "76 cents a mile" or "55p a mile", not as "0.760 USD", so the table says it
@@ -53,10 +54,7 @@ class Money {
     try {
       // latinDigits: the rule is Latin digits in every language, and a locale
       // may format with Arabic-Indic ones without asking.
-      digits = latinDigits(NumberFormat.decimalPatternDigits(
-        locale: locale,
-        decimalDigits: 2,
-      ).format(value));
+      digits = formatDecimalDigits(value, locale, decimals: 2);
     } catch (_) {
       digits = value.toStringAsFixed(2);
     }
@@ -77,10 +75,7 @@ class Money {
     };
     try {
       // Latin digits in every language, Arabic included: see digits.dart.
-      return latinDigits(NumberFormat.decimalPatternDigits(
-        locale: locale,
-        decimalDigits: digits,
-      ).format(value));
+      return formatDecimalDigits(value, locale, decimals: digits);
     } catch (_) {
       return value.toStringAsFixed(digits);
     }
