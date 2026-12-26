@@ -1,7 +1,7 @@
 name: mileagetracker
 description: "Mileage and trip log: unlimited manual logging free, every country rate traced to its tax authority on screen."
 publish_to: 'none'
-version: 1.0.0+6
+version: 1.0.0+7
 
 environment:
   sdk: ^3.14.0

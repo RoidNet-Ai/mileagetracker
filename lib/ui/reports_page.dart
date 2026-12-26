@@ -3,6 +3,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../core/ads/banner_ad_bar.dart';
 import '../core/format.dart';
+import 'wide.dart';
 import '../core/l10n/bidi.dart';
 import '../core/l10n/digits.dart';
 import '../core/l10n/strings.dart';
@@ -252,6 +253,7 @@ class _ReportSheet extends StatelessWidget {
   final String? client;
 
   static const int _shown = 4;
+  static const int _shownWide = 40;
 
   @override
   Widget build(BuildContext context) {
@@ -261,7 +263,7 @@ class _ReportSheet extends StatelessWidget {
     final range = controller.rangeDistance(trips);
     final miles = range.miles;
     final distance = range.value;
-    final shown = trips.take(_shown).toList();
+    final shown = trips.take(Wide.of(context) ? _shownWide : _shown).toList();
     final rest = trips.length - shown.length;
     final summary = [
       s.trips(trips.length),
