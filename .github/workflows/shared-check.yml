@@ -30,6 +30,7 @@ on:
       - 'integration_test/**'
       - 'store/**'
       - 'android/**'
+      - '.github/workflows/**'
       - 'ios/**'
       - '.github/workflows/**'
   pull_request:
