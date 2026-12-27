@@ -24,12 +24,6 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-        with:
-          # The store-image tree is most of the repo and none of the
-          # build; skipping it cuts minutes off the checkout.
-          sparse-checkout: |
-            /*
-            !/store/
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
