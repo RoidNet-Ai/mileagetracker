@@ -492,10 +492,13 @@ def play_apply(p, draft_only=False):
     if st >= 400:
         p.call("DELETE", f"{p.base}/edits/{eid}")
         return False
-    sent = "true" if draft_only else "false"
-    st, d = p.call(
-        "POST",
-        f"{p.base}/edits/{eid}:commit?changesNotSentForReview={sent}", {})
+    # Draft only: release status stays "draft" for Muhammad to send in the
+    # console. changesNotSentForReview=true is rejected for this app
+    # ("Changes are sent for review automatically. The query parameter
+    # changesNotSentForReview must not be set."), so omit it.
+    commit_url = (f"{p.base}/edits/{eid}:commit" if draft_only else
+                  f"{p.base}/edits/{eid}:commit?changesNotSentForReview=false")
+    st, d = p.call("POST", commit_url, {})
     log("PLAY commit draft only" if draft_only else
         "PLAY commit sent for review", st, json.dumps(d)[:800])
     if st >= 400:
