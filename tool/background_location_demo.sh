@@ -131,6 +131,9 @@ scroll_down() { adb shell input swipe $((W/2)) $((H*72/100)) $((W/2)) $((H*32/10
 scroll_up() { adb shell input swipe $((W/2)) $((H*32/100)) $((W/2)) $((H*78/100)) 350; sleep 1; }
 
 # ---------- setup, before recording ----------
+adb shell svc wifi disable >/dev/null 2>&1 || true
+adb shell svc data disable >/dev/null 2>&1 || true
+stage "network off (no test-ad banner over the demonstration)"
 adb logcat -c || true
 stage "cold launch"
 adb shell am start -S -W -n "$PKG/.MainActivity" 2>&1 | tee "$OUT/launch.txt" || true
@@ -155,7 +158,7 @@ if tap_contains "Add a vehicle"; then
   sleep 4
 fi
 shot 03_home_ready; dump_ui 03
-tap_exact "Settings" || missing "Settings tab"
+tap_contains "Settings" || missing "Settings tab"
 sleep 3
 # Bring the Automatic tracking card fully on screen.
 for i in 1 2 3 4 5 6; do
@@ -291,11 +294,6 @@ if has_text "On. A drive you take is logged without a tap"; then
   stage "STEP5 switch on confirmed in UI"
 else
   missing "on-status line after permissions"
-  # An app-open ad may be covering the app; close it and look again.
-  adb shell input tap $((W*94/100)) $((H*4/100)); sleep 2
-  adb shell input keyevent KEYCODE_BACK; sleep 2
-  dump_ui 20b; shot 20b_after_ad_close
-  has_text "On. A drive you take is logged without a tap" && stage "STEP5 switch on confirmed after ad close" || true
 fi
 sleep 4
 
@@ -320,12 +318,12 @@ stage "STEP7 tap Stop on the notification"
 tap_exact "Stop" cached || missing "Stop action on notification"
 sleep 3
 adb shell cmd statusbar collapse >/dev/null 2>&1 || true
-adb shell input keyevent KEYCODE_BACK; sleep 2
+sleep 2
 dump_ui 22; shot 22_after_stop
 for i in 1 2 3; do
   dump_ui ""
   has_text "Record drives by itself" && break
-  tap_exact "Settings" || true
+  tap_contains "Settings" || true
   sleep 2
   for j in 1 2 3 4; do
     dump_ui ""
