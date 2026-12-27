@@ -434,7 +434,7 @@ def play_inspect(p):
         p.call("DELETE", f"{p.base}/edits/{eid}")
 
 
-def play_apply(p):
+def play_apply(p, draft_only=False):
     prods = play_products(p)
     for sku, want in PRICES.items():
         status, usd = prods.get(sku, (None, None))
@@ -451,8 +451,8 @@ def play_apply(p):
         return False
     eid = d["id"]
     log("PLAY edit", eid)
-    # Images per locale.
-    for out_loc, (_a, play_loc) in LOCALES.items():
+    # Images per locale (skipped for a draft-only bundle upload).
+    for out_loc, (_a, play_loc) in ({} if draft_only else LOCALES).items():
         for kind in ("phoneScreenshots", "featureGraphic"):
             st, _ = p.call(
                 "DELETE",
@@ -492,10 +492,12 @@ def play_apply(p):
     if st >= 400:
         p.call("DELETE", f"{p.base}/edits/{eid}")
         return False
+    sent = "true" if draft_only else "false"
     st, d = p.call(
         "POST",
-        f"{p.base}/edits/{eid}:commit?changesNotSentForReview=false", {})
-    log("PLAY commit sent for review", st, json.dumps(d)[:800])
+        f"{p.base}/edits/{eid}:commit?changesNotSentForReview={sent}", {})
+    log("PLAY commit draft only" if draft_only else
+        "PLAY commit sent for review", st, json.dumps(d)[:800])
     if st >= 400:
         return False
     # Independent read-back in a fresh edit.
@@ -545,6 +547,10 @@ def main():
             time.sleep(20)
         log("APPLE images read-back not complete yet")
         return 1
+    if mode == "play-draft":
+        ok = play_apply(Play(), draft_only=True)
+        log("PLAY-DRAFT", "OK" if ok else "FAIL")
+        sys.exit(0 if ok else 1)
     if mode == "play":
         return 0 if play_apply(Play()) else 1
     if mode == "apple-submit":

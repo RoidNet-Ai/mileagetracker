@@ -260,7 +260,7 @@ class Strings {
       'trackingTitle': 'Automatic tracking',
       'trackingSwitch': 'Record drives by itself',
       'trackingCost':
-          'Uses battery only while it records a drive: the phone notices you are driving, the app records that one trip, then it goes quiet again. Nothing is recorded before you turn this on.',
+          'If you turn this on, Mileage Tracker will access your location in the background, even when the app is closed or not in use, to detect and record your drives for your mileage log. Nothing is recorded before you turn this on, and you can turn it off at any time. Battery is used only while a drive is recorded.',
       'trackingOn': 'On. A drive you take is logged without a tap.',
       'trackingOff': 'Off. Nothing is recorded until you turn this on.',
       'trackingNeedsPermission':
@@ -548,7 +548,7 @@ class Strings {
       'trackingTitle': 'التتبع التلقائي',
       'trackingSwitch': 'تسجيل الرحلات من تلقاء نفسه',
       'trackingCost':
-          'يستهلك البطارية فقط أثناء تسجيل رحلة: الهاتف يلاحظ أنك تقود، فيسجّل التطبيق تلك الرحلة ثم يعود ساكنًا. لا يُسجَّل شيء قبل أن تشغّله.',
+          'إذا شغّلت هذا، سيصل التطبيق إلى موقعك في الخلفية، حتى عندما يكون التطبيق مغلقًا أو غير مستخدم، لاكتشاف رحلاتك وتسجيلها في سجل المسافات. لا يُسجَّل شيء قبل أن تشغّله، ويمكنك إيقافه في أي وقت. تُستهلك البطارية فقط أثناء تسجيل رحلة.',
       'trackingOn': 'مفعّل. أي رحلة تقوم بها تُسجَّل دون ضغط.',
       'trackingOff': 'متوقف. لا يُسجَّل شيء حتى تشغّله.',
       'trackingNeedsPermission':
@@ -835,7 +835,7 @@ class Strings {
       'trackingTitle': 'Otomatik takip',
       'trackingSwitch': 'Sürüşleri kendi kaydetsin',
       'trackingCost':
-          'Pili yalnızca bir sürüşü kaydederken kullanır: telefon araç kullandığını fark eder, uygulama o yolculuğu kaydeder ve yeniden sessizleşir. Açmadan hiçbir şey kaydedilmez.',
+          'Bunu açarsan uygulama, sürüşlerini algılayıp kilometre kaydına yazmak için konumuna arka planda, uygulama kapalı veya kullanılmıyorken bile erişir. Açmadan hiçbir şey kaydedilmez ve istediğin zaman kapatabilirsin. Pil yalnızca bir sürüş kaydedilirken kullanılır.',
       'trackingOn': 'Açık. Yaptığın sürüş dokunmadan kaydedilir.',
       'trackingOff': 'Kapalı. Açana kadar hiçbir şey kaydedilmez.',
       'trackingNeedsPermission':
@@ -1126,7 +1126,7 @@ class Strings {
       'trackingTitle': 'Automatische Aufzeichnung',
       'trackingSwitch': 'Fahrten selbst aufzeichnen',
       'trackingCost':
-          'Verbraucht Akku nur, während eine Fahrt aufgezeichnet wird: Das Telefon bemerkt, dass du fährst, die App zeichnet diese eine Fahrt auf und wird dann wieder still. Vor dem Einschalten wird nichts aufgezeichnet.',
+          'Wenn du dies einschaltest, greift die App auf deinen Standort im Hintergrund zu, auch wenn die App geschlossen ist oder nicht verwendet wird, um deine Fahrten zu erkennen und für dein Fahrtenbuch aufzuzeichnen. Vor dem Einschalten wird nichts aufgezeichnet, und du kannst es jederzeit ausschalten. Akku wird nur während einer aufgezeichneten Fahrt verbraucht.',
       'trackingOn': 'Ein. Eine Fahrt wird ohne Tippen protokolliert.',
       'trackingOff': 'Aus. Bis du es einschaltest, wird nichts aufgezeichnet.',
       'trackingNeedsPermission':
