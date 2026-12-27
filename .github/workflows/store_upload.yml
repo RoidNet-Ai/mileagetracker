@@ -12,11 +12,11 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: inspect, apple-images or play
+        description: inspect, apple-images, play or play-draft
         required: true
         default: inspect
         type: choice
-        options: [inspect, apple-images, play]
+        options: [inspect, apple-images, play, play-draft]
 
 permissions:
   contents: read
@@ -32,7 +32,7 @@ jobs:
     env:
       ASC_KEY_ID: XNCL6YSP92
       ASC_ISSUER_ID: b2ce6a35-e81a-49bf-8d70-71266b8ae739
-      ASC_BUILD_NUMBER: '7'
+      ASC_BUILD_NUMBER: '8'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -59,19 +59,19 @@ jobs:
           assert n == 124
           PY
       - name: Set up Java 17 (Play AAB only)
-        if: inputs.mode == 'play'
+        if: inputs.mode == 'play' || inputs.mode == 'play-draft'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
       - name: Set up Flutter (Play AAB only)
-        if: inputs.mode == 'play'
+        if: inputs.mode == 'play' || inputs.mode == 'play-draft'
         uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
       - name: Build signed release AAB (Play only)
-        if: inputs.mode == 'play'
+        if: inputs.mode == 'play' || inputs.mode == 'play-draft'
         env:
           RC_ANDROID_KEY: ${{ secrets.RC_ANDROID_KEY }}
         run: |
