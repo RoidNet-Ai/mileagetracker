@@ -310,6 +310,15 @@ class AnimatedFigure extends StatelessWidget {
 /// The clock on a running trip, counting in seconds. This is information, not
 /// decoration: it keeps counting for anyone who has asked their phone to
 /// reduce motion, and it stops the moment the app is backgrounded.
+/// The clock [RunningClock] reads, in one place so a capture can hold it still.
+///
+/// The app reads the wall clock, which is right on a phone: a trip in progress
+/// is measured from now. A store frame that carries that stopwatch is a picture
+/// of the second the capture ran, so every render is a different file and the
+/// manifest gate fails for a reason nobody can name. The capture sets this to
+/// one instant; the app leaves it alone.
+DateTime Function() runningClockNow = DateTime.now;
+
 class RunningClock extends StatefulWidget {
   const RunningClock({
     super.key,
@@ -361,7 +370,7 @@ class _RunningClockState extends State<RunningClock> {
 
   @override
   Widget build(BuildContext context) {
-    final elapsed = DateTime.now().difference(widget.start);
+    final elapsed = runningClockNow().difference(widget.start);
     return Text(widget.format(elapsed), style: widget.style);
   }
 }

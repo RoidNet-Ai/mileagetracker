@@ -32,6 +32,7 @@ import 'package:mileagetracker/core/ads/banner_ad_bar.dart';
 import 'package:mileagetracker/data/models.dart';
 import 'package:mileagetracker/data/providers.dart';
 import 'package:mileagetracker/data/store.dart';
+import 'package:mileagetracker/ui/motion.dart';
 import 'package:mileagetracker/ui/rates_page.dart';
 import 'package:mileagetracker/ui/trips_page.dart';
 import 'package:mileagetracker/ui/widgets.dart';
@@ -75,11 +76,21 @@ const _banned = [
   'سعر', 'خصم',
 ];
 
+/// The instant the capture draws, read once.
+///
+/// The log rows sit at day offsets from it and the running trip starts 37
+/// minutes before it, so the frame is the same frame on any render: the
+/// stopwatch reads 00:37:12 because both ends of it are this one instant, not
+/// because the render happened to catch it there. A running trip is the honest
+/// picture of this app and worth keeping; a running trip drawn from the wall
+/// clock is a different PNG every second.
+final DateTime _captureNow = DateTime.now();
+
 List<Trip> _trips({bool running = true, int extra = 0}) {
   // The log belongs to a US-plated van, so every reading in it was typed in
   // miles: the app shows the unit the meter was read in, and a US vehicle that
   // showed kilometres would be the app lying about the vehicle.
-  final now = DateTime.now();
+  final now = _captureNow;
   Trip t(int id, int dayOffset, int hour, double mi, String client,
           Purpose purpose, String category, {bool photo = false}) =>
       Trip(
@@ -134,7 +145,7 @@ List<Trip> _trips({bool running = true, int extra = 0}) {
       purpose: Purpose.business,
       categoryId: 'delivery',
       countryCode: 'US',
-      startAt: DateTime.now().subtract(const Duration(minutes: 37, seconds: 12)),
+      startAt: _captureNow.subtract(const Duration(minutes: 37, seconds: 12)),
       unit: unitMiles,
       running: true,
     ));
@@ -593,6 +604,9 @@ void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     await _loadFonts();
+    // Hold the stopwatch at the instant the frame is drawn, so the running
+    // trip is reproducible instead of being a picture of this second.
+    runningClockNow = () => _captureNow;
   });
 
   // Store IO lives here, outside the fake-async zone a widget test body runs
